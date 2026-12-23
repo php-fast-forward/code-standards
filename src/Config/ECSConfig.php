@@ -13,6 +13,7 @@ use PhpCsFixer\Fixer\Phpdoc\NoEmptyPhpdocFixer;
 use PhpCsFixer\Fixer\Phpdoc\NoSuperfluousPhpdocTagsFixer;
 use PhpCsFixer\Fixer\Phpdoc\PhpdocAlignFixer;
 use PhpCsFixer\Fixer\Phpdoc\PhpdocNoEmptyReturnFixer;
+use PhpCsFixer\Fixer\Whitespace\NoExtraBlankLinesFixer;
 use RuntimeException;
 use Symplify\EasyCodingStandard\Configuration\ECSConfigBuilder;
 
@@ -43,6 +44,7 @@ final class ECSConfig
             ])
             ->withConfiguredRule(MethodArgumentSpaceFixer::class, ['on_multiline' => 'ignore'])
             ->withConfiguredRule(PhpdocAlignFixer::class, ['align' => 'left'])
+            ->withConfiguredRule(NoExtraBlankLinesFixer::class, ['tokens' => ['use']])
             ->withCache(self::cacheDirectory())
             ->withoutParallel();
         if (null !== $customize) {
