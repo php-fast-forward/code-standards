@@ -5,6 +5,52 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.1] - 2026-12-23
+
+### Changed
+
+- Composer(deps-dev): bump the composer-development group across 1 directory with 3 updates
+
+  Update dependencies: `composer/composer`, `llm/skills`, `symplify/easy-coding-standard`.
+
+  ([#119](https://github.com/php-fast-forward/code-standards/pull/119), @dependabot[bot])
+
+- Composer(deps-dev): bump the composer-development group with 8 updates
+
+  Update dependencies: `ergebnis/json`, `ergebnis/json-normalizer`, `ergebnis/json-printer`, `llm/skills`, `phpstan/phpstan`, `povils/phpmnd`, `rector/rector`, `symplify/easy-coding-standard`.
+
+  ([#120](https://github.com/php-fast-forward/code-standards/pull/120), @dependabot[bot])
+
+- GitHub Actions(deps): bump actions/create-github-app-token from 3.3.0 to 3.4.0 in the github-actions group
+
+  Update dependencies: `actions/create-github-app-token`.
+
+  ([#121](https://github.com/php-fast-forward/code-standards/pull/121), @dependabot[bot])
+
+- Composer(deps-dev): bump the composer-development group with 10 updates
+
+  Update dependencies: `composer/composer`, `ergebnis/json`, `ergebnis/json-normalizer`, `ergebnis/json-printer`, `llm/skills`, `rector/rector`, `symfony/console`, `symfony/filesystem`, `symfony/process`, `symplify/easy-coding-standard`.
+
+  ([#122](https://github.com/php-fast-forward/code-standards/pull/122), @dependabot[bot])
+
+### Fixed
+
+- Preserve the reviewed blank-line cleanup scope after dependency updates. The
+  default preset still removes extra blank lines around imports without opting
+  into the upstream curly-brace-block cleanup.
+
+  ([#123](https://github.com/php-fast-forward/code-standards/pull/123))
+
+- Build runtime-affecting pull requests once and qualify the same executable on
+  all supported PHP versions before automatically refreshing their compiled
+  distribution. Skip rebuilds for documentation-only changes, refuse refreshes
+  of closed or superseded branches, and qualify the final merged tree before
+  atomically including the executable in its native version PR. Bind preparation
+  and exact-head feedback to the qualified source and preserve automatic fragment
+  pull-request references.
+
+  ([#116](https://github.com/php-fast-forward/code-standards/pull/116))
+
 ## [0.11.0] - 2026-11-12
 
 ### Added
@@ -328,6 +374,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   ([#26](https://github.com/php-fast-forward/code-standards/pull/26))
 
+[0.11.1]: https://github.com/php-fast-forward/code-standards/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/php-fast-forward/code-standards/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/php-fast-forward/code-standards/compare/v0.9.2...v0.10.0
 [0.9.2]: https://github.com/php-fast-forward/code-standards/compare/v0.9.1...v0.9.2
