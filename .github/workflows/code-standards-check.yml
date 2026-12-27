@@ -5,6 +5,9 @@ on:
       runs-on:
         default: '["ubuntu-latest"]'
         type: string
+      runner-group:
+        type: string
+        default: ''
       php-version:
         default: '8.3'
         type: string
@@ -19,7 +22,17 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && inputs.config == '' && startsWith(toJSON(fromJSON(inputs.runs-on)), '[') && contains(fromJSON(inputs.runs-on), 'self-hosted') && contains(fromJSON(inputs.runs-on), 'Linux') && inputs.runs-on || '["ubuntu-latest"]') }}
+    runs-on: >-
+      ${{ fromJSON(
+        github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+        inputs.config == '' && (
+          inputs.runner-group != '' && github.event.repository.private &&
+          format('{{"group":{0},"labels":["self-hosted","Linux"]}}', toJSON(inputs.runner-group)) ||
+          inputs.runner-group == '' && startsWith(toJSON(fromJSON(inputs.runs-on)), '[') &&
+          contains(fromJSON(inputs.runs-on), 'self-hosted') &&
+          contains(fromJSON(inputs.runs-on), 'Linux') && inputs.runs-on
+        ) || '["ubuntu-latest"]'
+      ) }}
     timeout-minutes: 15
     steps:
       - name: Reject privileged events and invalid refs
