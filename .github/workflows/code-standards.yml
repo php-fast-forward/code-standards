@@ -6,10 +6,6 @@ on:
         description: JSON Linux self-hosted labels for data-only same-repository PR checks; executable config, Rector and forks use hosted Ubuntu.
         default: '["ubuntu-latest"]'
         type: string
-      runner-group:
-        type: string
-        default: ''
-        description: Optional group name for private same-repository data-only PRs. A nonempty name overrides runs-on and requires self-hosted Linux runners.
       php-version:
         description: Tool runtime PHP, at least 8.3; also used for syntax parsing.
         default: '8.3'
@@ -50,7 +46,6 @@ jobs:
     uses: ./.github/workflows/code-standards-check.yml
     with:
       runs-on: ${{ inputs.runs-on }}
-      runner-group: ${{ inputs.runner-group }}
       php-version: ${{ inputs.php-version }}
       config: ${{ inputs.config }}
       normalize-composer: ${{ inputs.normalize-composer }}
@@ -60,7 +55,6 @@ jobs:
     uses: ./.github/workflows/code-standards-analysis.yml
     with:
       runs-on: ${{ inputs.runs-on }}
-      runner-group: ${{ inputs.runner-group }}
       php-version: ${{ inputs.php-version }}
       magic-numbers: ${{ inputs.magic-numbers }}
       magic-numbers-policy: ${{ inputs.magic-numbers-policy }}

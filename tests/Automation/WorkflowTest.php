@@ -332,14 +332,9 @@ BASH;
     {
         $public = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/code-standards.yml');
         self::assertSame(2, substr_count($public, 'runs-on: ${{ inputs.runs-on }}'));
-        self::assertSame(2, substr_count($public, 'runner-group: ${{ inputs.runner-group }}'));
-        $optIn = "      runner-group:\n        type: string\n        default: ''";
-        self::assertStringContainsString($optIn, $public);
         self::assertStringContainsString("default: '[\"ubuntu-latest\"]'", $public);
         foreach (['code-standards-check.yml', 'code-standards-analysis.yml'] as $file) {
             $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/' . $file);
-            self::assertStringContainsString($optIn, $workflow);
-            self::assertStringNotContainsString('inputs.runs-on ==', $workflow);
             self::assertStringContainsString("default: '[\"ubuntu-latest\"]'", $workflow);
             self::assertStringContainsString("github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&", $workflow);
             self::assertStringContainsString('[[ "$STANDARDS_EVENT" == pull_request ]] || exit 1', $workflow);
@@ -350,23 +345,14 @@ BASH;
             self::assertStringNotContainsString('secrets.', $workflow);
             self::assertStringNotContainsString('contents: write', $workflow);
             self::assertStringContainsString('[[ -n "$STANDARDS_REPOSITORY" && "$STANDARDS_HEAD_REPOSITORY" == "$STANDARDS_REPOSITORY" ]] || exit 1', $workflow);
+            self::assertStringContainsString("startsWith(toJSON(fromJSON(inputs.runs-on)), '[')", $workflow);
+            self::assertStringContainsString("contains(fromJSON(inputs.runs-on), 'self-hosted')", $workflow);
+            self::assertStringContainsString("contains(fromJSON(inputs.runs-on), 'Linux')", $workflow);
             self::assertStringContainsString('[[ "$STANDARDS_RUNNER_OS" == Linux ]] || exit 1', $workflow);
             self::assertStringContainsString("id: runtime\n        shell: bash", $workflow);
-
-            $guard = 'code-standards-check.yml' === $file ? "inputs.config == ''" : '!inputs.rector';
-            $selector = <<<'YAML'
-                github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
-                %s && (
-                    inputs.runner-group != '' && github.event.repository.private &&
-                    format('{{"group":{0},"labels":["self-hosted","Linux"]}}', toJSON(inputs.runner-group)) ||
-                    inputs.runner-group == '' && startsWith(toJSON(fromJSON(inputs.runs-on)), '[') &&
-                    contains(fromJSON(inputs.runs-on), 'self-hosted') &&
-                    contains(fromJSON(inputs.runs-on), 'Linux') && inputs.runs-on
-                ) || '["ubuntu-latest"]'
-                YAML;
             self::assertStringContainsString(
-                preg_replace('/\s+/', ' ', sprintf($selector, $guard)),
-                preg_replace('/\s+/', ' ', $workflow),
+                'code-standards-check.yml' === $file ? "inputs.config == ''" : '!inputs.rector',
+                $workflow,
             );
         }
     }

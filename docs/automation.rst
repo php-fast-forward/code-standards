@@ -30,13 +30,6 @@ The project's own consumer call is declared in ``repository-pr-standards.yml`` w
 The reusable runs only on ``pull_request``, on ``ubuntu-latest`` by default,
 with ``contents: read``. The optional ``runs-on`` string accepts a JSON array
 of Linux self-hosted labels, including both ``self-hosted`` and ``Linux``.
-Private repositories can pass an authorized group name as a plain string in
-``runner-group``. The caller chooses the name. Both jobs require the
-``self-hosted`` and ``Linux`` labels within that group. A nonempty name takes
-precedence over ``runs-on`` and routes public repositories and ineligible jobs
-to hosted Ubuntu. Omitting the name or passing an empty string preserves
-``runs-on`` behavior. A JSON object in ``runs-on`` alone never selects a group.
-
 Only same-repository PR jobs that do not execute consumer configuration honor
 this custom selection. Forks, non-PR events, other valid JSON shapes/labels,
 check jobs with non-empty ``config`` and analysis jobs with Rector enabled use
