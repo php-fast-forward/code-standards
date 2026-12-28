@@ -221,8 +221,10 @@ root Composer metadata without writes (default: `false`). This project's own CI
 enables the check. See [workflow behavior](docs/composer-normalization.rst).
 
 The optional `runs-on` JSON input selects an existing Linux self-hosted runner for
-same-repository data-only checks. Forks, executable ECS config and Rector use
-hosted Ubuntu. See
+same-repository data-only checks. Private consumers can supply the name of an
+authorized group in `runner-group`. A nonempty name overrides `runs-on` and
+requires both `self-hosted` and `Linux` in that group. Forks, executable ECS
+config and Rector use hosted Ubuntu. See
 [runner trust and requirements](docs/automation.rst).
 
 ## 🧰 API summary
