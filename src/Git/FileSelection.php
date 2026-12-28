@@ -20,8 +20,9 @@ final class FileSelection
     public function select(string $directory, ?string $base, ?string $head, ?string $config = null): array
     {
         $this->assertCheckoutRoot($directory);
+        $allTracked = ['git', 'ls-files', '-z'];
         if (null === $base && null === $head) {
-            return $this->withoutIgnored($directory, $this->paths($this->process->capture(['git', 'ls-files', '-z'], $directory)));
+            return $this->eligiblePaths($directory, $allTracked);
         }
 
         foreach ([$base, $head] as $sha) {
@@ -39,8 +40,9 @@ final class FileSelection
         }
 
         // No shell, newline parsing or rename-source parsing. Deleted paths are never passed to tools.
+        $range = $base . '...' . $head;
         $allChanges = $this->paths($this->process->capture([
-            'git', 'diff', '--no-renames', '--name-only', '-z', $base . '...' . $head, '--',
+            'git', 'diff', '--no-renames', '--name-only', '-z', $range, '--',
         ], $directory));
         foreach ($allChanges as $path) {
             // Case-folding hosts can load mixed-case policy names; an extra full scan elsewhere is conservative.
@@ -49,13 +51,13 @@ final class FileSelection
                     && $directory . '/' . $path === $config)
                 || 1 === preg_match('~(^|/)(composer\.(json|lock)|ecs[^/]*\.php|\.editorconfig|\.gitignore)$|^src/Config/|^config/~i', $path)
             ) {
-                return $this->withoutIgnored($directory, $this->paths($this->process->capture(['git', 'ls-files', '-z'], $directory)));
+                return $this->eligiblePaths($directory, $allTracked);
             }
         }
 
-        return $this->withoutIgnored($directory, $this->paths($this->process->capture([
-            'git', 'diff', '--name-only', '--diff-filter=ACMRT', '--find-renames', '-z', $base . '...' . $head, '--',
-        ], $directory)));
+        return $this->eligiblePaths($directory, [
+            'git', 'diff', '--name-only', '--diff-filter=ACMRT', '--find-renames', '-z', $range, '--',
+        ]);
     }
 
     /**
@@ -64,11 +66,12 @@ final class FileSelection
      * Git owns anchored patterns, negations, nested rules and binary-safe paths. Global/info excludes
      * are deliberately absent so host-specific preferences cannot silently change the project check.
      *
-     * @param list<string> $paths Candidate tracked destinations from the selected scan mode.
+     * @param list<string> $command Git arguments producing NUL-delimited candidate paths.
      * @return list<string> Destinations not ignored by the consumer's current checkout rules.
      */
-    private function withoutIgnored(string $directory, array $paths): array
+    private function eligiblePaths(string $directory, array $command): array
     {
+        $paths = $this->paths($this->process->capture($command, $directory));
         $ignored = $this->paths($this->process->capture([
             'git', 'ls-files', '--cached', '--ignored', '--exclude-per-directory=.gitignore', '-z',
         ], $directory));

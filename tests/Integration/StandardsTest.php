@@ -109,15 +109,23 @@ final class StandardsTest extends TestCase
         }
     }
 
-    /** Ensures removing a policy file cannot limit checking to an empty changed-file set. */
+    /** A deleted policy triggers the same NUL-safe, ignore-filtered selection as a full scan. */
     public function testDeletedConfigurationStillTriggersFullScan(): void
     {
+        $this->put('.gitignore', "ignored.php\n");
+        $this->put('ignored.php', '<?php echo 2;');
+        $this->git(['add', '-f', 'ignored.php']);
+        $this->put("line\nbreak.php", '<?php echo 3;');
         $this->put('unchanged.php', '<?php echo 1;');
         $this->put('ecs.php', '<?php return null;');
         $base = $this->commit();
         $this->git(['rm', 'ecs.php']);
         $head = $this->commit();
-        self::assertSame(['unchanged.php'], (new FileSelection(new NativeProcessRunner()))->select($this->directory, $base, $head));
+
+        $selection = new FileSelection(new NativeProcessRunner());
+        $expected = ['.gitignore', "line\nbreak.php", 'unchanged.php'];
+        self::assertSame($expected, $selection->select($this->directory, null, null));
+        self::assertSame($expected, $selection->select($this->directory, $base, $head));
     }
 
     /** Prevents checks from reporting on a different commit or dirty tracked source snapshot. */
