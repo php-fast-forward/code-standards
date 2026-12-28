@@ -292,35 +292,3 @@ object acquisition. The HTTP boundary authenticates the pack request; local Git
 receives only credential-free pack bytes and never a token, credential helper
 or network-fetch command. Never accept an unproved association or fetch every
 PR ref.
-
-
-Manual skills lookup pilot
-~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-``repository-skills-renovate-preview.yml`` provides a manual-only preview after
-its reviewed workflow is integrated into ``main``. It reuses the existing
-``fast-forward-release-channels`` App through the current ``release-channels``
-environment and its ``RELEASE_CHANNEL_APP_CLIENT_ID`` variable and
-``RELEASE_CHANNEL_APP_PRIVATE_KEY`` secret. It does not create a PAT, App, key,
-schedule or dependency update. The short-lived token requests only contents and
-pull-request reads for this repository, Changelog and the brand-kit repository;
-the token Action revokes it in its post step.
-
-The job has no consumer checkout. It refuses a superseded main and holds the
-preview if an open PR changes, deletes or renames root ``skills.json``. Otherwise
-it reads that exact committed JSON as data, runs pinned Renovate in local lookup
-mode with only the JSONata manager, and verifies that the snapshot stayed
-unchanged. Caret/tilde constraints use Composer versioning; literal refs use the
-real target tag, including its actual ``v`` prefix. Local sources and unsupported
-refs remain outside its update model. Existing Dependabot and Changelog workflows
-are unchanged. The hosted unit suite exercises its guard with Python 3 standard
-library fixtures and synthetic GET responses, without credentials or network.
-
-A green ordinary PR check is not an authenticated lookup result. The protected
-environment permits main and concrete release tags, so this manual pilot requires
-separate human integration before dispatch. The verifier requires a completed
-structured report for every managed source,
-with resolved current versions and no skipped lookups, warnings or errors. Zero
-candidate updates passes only after that proof; logs stay in the temporary
-runner and are not uploaded as artifacts. No bump PR, merge or publication is
-authorized by the preview.

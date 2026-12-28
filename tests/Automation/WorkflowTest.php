@@ -45,7 +45,6 @@ final class WorkflowTest extends TestCase
         $actions = [
             'Actions-R-Us/actions-tagger',
             'actions/create-github-app-token',
-            'renovatebot/github-action',
             'actions/github-script',
             'actions/checkout',
             'actions/upload-artifact',
@@ -70,50 +69,6 @@ final class WorkflowTest extends TestCase
                 }
             }
         }
-    }
-
-    /** Reuses the existing App only for a revocable read-only manual preview on protected main. */
-    public function testSkillsPreviewCannotCreateUpdatesOrExpandTheApp(): void
-    {
-        $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-skills-renovate-preview.yml');
-        self::assertMatchesRegularExpression('~^on:\n  workflow_dispatch:\n\npermissions:\n  contents: read~m', $workflow);
-        self::assertStringContainsString("github.repository == 'php-fast-forward/code-standards' && github.ref == 'refs/heads/main'", $workflow);
-        self::assertStringContainsString('environment: release-channels', $workflow);
-        self::assertStringContainsString('client-id: ${{ vars.RELEASE_CHANNEL_APP_CLIENT_ID }}', $workflow);
-        self::assertStringContainsString('private-key: ${{ secrets.RELEASE_CHANNEL_APP_PRIVATE_KEY }}', $workflow);
-        self::assertStringContainsString('permission-contents: read', $workflow);
-        self::assertStringContainsString('permission-pull-requests: read', $workflow);
-        self::assertStringContainsString('skip-token-revoke: false', $workflow);
-        self::assertDoesNotMatchRegularExpression('~permission-[a-z-]+: write~', $workflow);
-        self::assertStringNotContainsString('actions/checkout@', $workflow);
-        self::assertStringNotContainsString('secrets.CHANGELOG_TOKEN', $workflow);
-        self::assertStringContainsString('RENOVATE_PLATFORM: local', $workflow);
-        self::assertStringContainsString('RENOVATE_DRY_RUN: lookup', $workflow);
-        self::assertStringContainsString('GITHUB_COM_TOKEN: ${{ steps.app.outputs.token }}', $workflow);
-        self::assertStringContainsString('Require resolved authenticated lookups for every managed source', $workflow);
-        self::assertStringContainsString('LOG_FILE_LEVEL: debug', $workflow);
-        self::assertStringContainsString('sha256sum --check "$RUNNER_TEMP/skills-pilot.sha256"', $workflow);
-        self::assertSame(1, preg_match("~<<'JSON'\n(.*?)          JSON~s", $workflow, $match));
-        $config = json_decode($match[1], true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame('local', $config['platform']);
-        self::assertSame('lookup', $config['dryRun']);
-        self::assertSame(['custom.jsonata'], $config['enabledManagers']);
-        self::assertSame(['skills.json'], $config['includePaths']);
-        self::assertFalse($config['automerge']);
-        self::assertFalse($config['allowScripts']);
-        self::assertFalse($config['allowPlugins']);
-        self::assertSame([], $config['allowedCommands']);
-        self::assertArrayNotHasKey('repositories', $config);
-    }
-
-    /** Runs the actual Python guard with synthetic GET responses, including stale, invalid and renamed inputs. */
-    public function testSkillsPreviewGuardNeverWritesOrDuplicatesExistingManifestPrs(): void
-    {
-        $root = dirname(__DIR__, 2);
-        $process = new Process(['python3', $root . '/tests/Fixtures/Automation/skills_preview.py', $root . '/.github/workflows/repository-skills-renovate-preview.yml'], timeout: 30);
-        $process->run();
-        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        self::assertStringContainsString('Ran 7 tests', $process->getErrorOutput());
     }
 
     /** A candidate's self-reported manifest must not authorize its first execution. */
