@@ -26,7 +26,7 @@
         {
             "from": "github",
             "package": "php-fast-forward/.github",
-            "ref": "v0.3.0",
+            "ref": "^0.3.4",
             "skills": [
                 "fast-forward-dash-art"
             ]
