@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Let private consumers choose a runner group for data-only pull request checks within their repository. Both jobs require the `self-hosted` and `Linux` labels in that group. ([#130](https://github.com/php-fast-forward/code-standards/pull/130))
 
+### Changed
+
+- GitHub Actions(deps): bump actions/create-github-app-token from 3.4.0 to 3.5.0 in the github-actions group
+
+  Update dependencies: `actions/create-github-app-token`.
+
+  ([#134](https://github.com/php-fast-forward/code-standards/pull/134), @dependabot[bot])
+
 ## [0.11.1] - 2026-12-23
 
 ### Changed
