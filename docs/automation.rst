@@ -102,16 +102,12 @@ such as v0/v1/latest are ignored by the stable-version catalog. An unpublished
 full version tag can conservatively block promotion; this is a tag catalog, not
 a complete published-release catalog. Prerelease lifecycle support is not added.
 
-This is not equivalent to the removed CAS updater. The guard trusts the Changelog-only publication contract and real release event;
-it does not re-read live release state or rebind the event SHA to the tag. Exclusive
-publication and immutable fulltags are activation requirements, not protections
-already installed by this PR. Selection and forced mutation are separate operations. Concurrent tag edits/deletions or another writer can
-race that interval; no old-OID lease, ancestry check or resulting-ref readback is
-provided. The current branch is not classified as a known release; approved initial
-state and native branch protections remain separate requirements. Major/latest
-writes are not atomic. The repository concurrency group
-does not cancel the running job, but does not exclude other writers or guarantee
-a durable FIFO queue. Editing an already-current release may repeat its update.
+Selection and channel updates are separate operations. The action trusts the
+release event and the protected concrete tag. It does not recheck release
+state, require the previous channel SHA or read back the result. Updates to the
+major branch and latest tag are independent. Concurrency keeps an active job
+running but cannot exclude another writer or guarantee a FIFO queue. Editing
+an already-current release can repeat the update.
 
 Publication-only App integration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -142,55 +138,35 @@ publication. Managed PR authorship remains ``github-actions[bot]``; the publishe
 App is not required to be that PR's author. No global App credential input or
 ``secrets: inherit`` is added, and the release-channel selector remains unchanged.
 
-The published revision replaces the previous integration-candidate pin. Its
-workflow declares the three inputs and routes publication credentials to the
-nested publication job. This reference correction does not prove deployment
-configuration or end-to-end publication. The remaining adoption gates are:
+Repository protections
+~~~~~~~~~~~~~~~~~~~~~~
 
-#. Qualify checks on the caller's actual HEAD using the published revision.
-#. Verify the separately authorized configuration owner's staged environment,
-   valid secret name and protection rules through metadata; key validity and
-   actual publication remain separate evidence. This caller patch does not
-   create or configure those resources.
-#. Only after those gates, let the owner merge the caller and the next approved
-   version PR. Observe that real publication/channel run separately; no rerun,
-   edited release, manual release or ref mutation is used to manufacture evidence.
+The default branch requires up-to-date checks from GitHub Actions. Verify
+input selection, the source and runtime matrices, build, the final
+``compiled`` result, both PR Standards jobs and ``Fast Forward Changelog``.
+An ordinary documentation PR may skip build and runtime. For a version PR
+verify the actual build, consumer checks and executable on its final head
+as described in :doc:`phar-distribution`. A pending approval or a successful
+main build does not qualify that head. The organization administrator
+exception remains in the main ruleset. Follow the same review and check
+requirements even when GitHub offers a bypass.
 
-Missing deployment configuration is not repaired by falling back to GITHUB_TOKEN.
-This patch neither republishes v0.9.2 nor backfills its channel event.
+The release channel job requests an App token for this repository in the
+``release-channels`` environment. The publication App (5513989) has an
+exception for specific writes. Separate rules without an exception keep those
+permissions from extending to protected operations.
 
-The common channel template selects ``release-channels`` and mints a revocable
-App token scoped to this repository with Contents/Workflows write. The ambient
-token has Contents read. Read-only organization metadata on 2026-10-28 identifies
-App 5513989 (``fast-forward-release-channels``), installation 176263242, with all
-organization repositories selected and Contents/Workflows write, PR read and
-Metadata read. This includes Code Standards; no installation or permission
-expansion is indicated by those metadata. The configuration owner subsequently staged the authorized environment separately.
-Read-only metadata on 2026-10-29 confirms ``release-channels`` and the valid
-``RELEASE_CHANNEL_APP_PRIVATE_KEY`` secret name. This code task did not read the
-value, mint a token or modify settings; name metadata does not establish key
-validity or end-to-end event delivery. GitHub cannot recover an existing secret
-value for migration.
+* Only the App can create concrete ``v*.*.*`` tags. Updates and deletions
+  are blocked for everyone.
+* Only the App can create or update ``latest`` as a tag. Deletion is blocked.
+* Only the App can create or update the ``v0`` and ``v1`` branches. Deletions
+  and non-fast-forward updates are blocked.
+* The matching numeric tags are reserved. Creation, updates and deletions
+  are blocked to prevent shadowing a branch with a tag.
 
-The activation plan preserves branches, without branch-to-tag migration:
-
-* Preserve the existing verified v0 branch; future v1 is a branch. Reserve
-  homonymous tags v0/v1 against shadowing; do not remove foreign refs.
-* Approve major-branch creation/update only for the chosen App. Keep native
-  deletion and non-fast-forward protection without bypass. The action's
-  ``force:true`` request does not itself prove whether a forward update passes
-  those rules; qualify server acceptance only after explicit authorization.
-* Approve tags/latest creation/update only for that App and deletion blocking
-  without bypass. Do not reserve latest against the writer or treat it as a
-  concrete immutable release tag. No heads/latest channel is created.
-* Full version tags: creation only by the publisher App; update/deletion blocked
-  without bypass. No concrete release tags are rewritten for channels.
-* The proposed environment permits main for publication and full tags v*.*.*
-  for release events. Workflow code at those tags can access its key; constrain
-  full-tag creation before claiming a dedicated authority boundary.
-* Verify the published credential contract and approve the exact App/environment
-  changes before activation. No security, secret, environment, channel ref or
-  release is changed as a test.
+Verify the effective rules and environment before changing the release
+integration. A secret name alone cannot establish that the key works or
+that a release event reached the channel workflow.
 
 GitHub v0 can span breaking development minors and is independent of Composer
 constraints and Composer resolution. No channel is precreated at main.
