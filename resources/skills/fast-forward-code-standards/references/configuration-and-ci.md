@@ -86,9 +86,11 @@ It defaults to `false`; missing or invalid metadata fails when explicitly enable
 This project's own metadata gate does not opt other consumers in.
 
 Keep `pull_request` and read-only contents. Hosted Ubuntu remains the default.
-The optional `runs-on` string accepts a JSON runner selector for an existing
-authorized Linux runner for same-repository data-only checks, such as
-`["self-hosted","Linux"]` or `{"group":"Default"}`. Forks, non-empty ECS config
+For same-repository data-only checks, the optional `runs-on` string selects an
+existing authorized Linux runner. In v0.11.1 use a JSON array containing both
+labels, such as `["self-hosted","Linux"]`. Group objects fall back to hosted
+Ubuntu in that release. Use `{"group":"Default"}` only with a reviewed revision
+that supports group selectors. Forks, non-empty ECS config
 and enabled Rector use hosted Ubuntu before scheduling. The pre-checkout Bash
 guard also rejects non-Linux platforms and executable-config jobs on self-hosted
 runners. Same-repository membership alone does not approve consumer PHP. This is not a sandbox for untrusted code or a runner-access

@@ -10,9 +10,15 @@ for the installed command definitions.
 ``check`` additionally accepts ``--format=text|json|json-pretty`` with text as the default.
 The explicit `structured check contract <../structured-check.rst>`__ documents
 single-document stdout, native findings, operational failures and partial coverage.
-See `result presentation <../process-contracts.rst#structured-check-presentation>`__
+See “Structured check presentation” in the `process contracts <../process-contracts.rst>`__
 for compact and indented JSON with identical data and exits.
 ``fix`` retains text output and does not accept this option.
+
+The separate ``normalize-composer`` command checks the root ``composer.json``
+and optional lock hash. It accepts ``--directory`` without a Git requirement.
+Only ``--apply`` writes the manifest. It never updates the lock. See
+`Composer normalization <../composer-normalization.rst>`__ for examples,
+exit codes and stale-lock diagnostics.
 
 The separate opt-in ``refactor`` command uses an explicit native Rector
 configuration's source paths rather than this Git changed-file selection.
@@ -29,6 +35,9 @@ and ``--directory``; it does not accept or load ECS configuration. Use
 ``help magic-numbers`` for the installed defaults and native policy options.
 See `magic-number analysis <../magic-numbers.rst>`__ for text/XML output,
 optional DOM requirements, bounded execution, finding statuses and adoption.
+
+Changed-file selection
+----------------------
 
 .. code-block:: console
 

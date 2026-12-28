@@ -40,9 +40,10 @@ How can I customize a rule?
    Pass a native builder callback to ECSConfig::configure(), save the returned
    builder in a PHP config file and select it with --config.
 
-Can I assume v0 and 0.1.0 exist?
-   No. Verify actual releases and channel refs independently before adopting
-   Composer constraints or copying a workflow wrapper.
+Does installing a Composer version pin the GitHub workflow?
+   No. The ``v0`` branch can move across breaking development minors while
+   Composer keeps the tool on its locked version. For a fixed workflow,
+   use a reviewed full commit. See `automation and refs <automation.rst>`__.
 
 Does the compiled executable isolate all library namespaces?
    No. Separate installation does not isolate classes loaded in one PHP process.

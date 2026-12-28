@@ -2,7 +2,7 @@ Optional workflow analyses and summaries
 ========================================
 
 The public reusable keeps the mandatory style/syntax check unchanged. A separate
-hosted job reports optional analysis without making ``check`` or ``fix`` invoke
+job reports optional analysis without making ``check`` or ``fix`` invoke
 semantic or quality tools. Both analyzers are **disabled by default**. With no
 optional tool enabled, that job writes disabled statuses without checking out,
 installing or executing another tool graph.
@@ -85,11 +85,16 @@ when it also includes proposed changes.
 Execution, summary and trust limits
 -----------------------------------
 
-The workflow uses only ``pull_request``, ``contents: read``, GitHub-hosted Ubuntu,
+The workflow uses only ``pull_request``, ``contents: read``,
 the called job's verified repository/SHA, exact consumer head, separate checkouts
 and no persisted checkout credentials. Only the tool's lock is installed, with
 plugins/scripts disabled; consumer dependencies are not installed. Configured
 optional tools do not change protections, required checks, releases or consumers.
+
+Hosted Ubuntu is the default. The optional job honors a custom Linux runner
+only for a same-repository PR with Rector disabled. Forks and Rector use hosted
+Ubuntu even when a custom runner is requested. The formatter chooses its runner
+independently. See `runner requirements <automation.rst>`__.
 
 Each optional invocation has a total 300-second budget, a 2 MiB stdout report cap
 and a separate 64 KiB diagnostic cap. The total Rector budget includes its native
