@@ -146,30 +146,21 @@ BASH;
             'output injection' => $this->identity(['workflow_sha' => "$(exit 0)\nrepository=foreign/tool"]),
         ];
 
-        foreach ([
-            ['code-standards-check.yml', 'Reject privileged events and invalid refs', 'STANDARDS_JOB_JSON', [
-                'STANDARDS_RUNNER_OS' => 'Linux',
-                'STANDARDS_EXECUTABLE_CONFIG' => '', 'STANDARDS_RECTOR_ENABLED' => 'false',
-                'STANDARDS_RUNNER_ENVIRONMENT' => 'github-hosted',
-                'STANDARDS_HEAD_REPOSITORY' => 'consumer/cli', 'STANDARDS_REPOSITORY' => 'consumer/cli',
-                'STANDARDS_EVENT' => 'pull_request', 'STANDARDS_BASE' => str_repeat('2', 40), 'STANDARDS_HEAD' => str_repeat('3', 40),
-            ]],
-            ['code-standards-analysis.yml', 'Reject privileged events and invalid refs', 'STANDARDS_JOB_JSON', [
-                'STANDARDS_RUNNER_OS' => 'Linux',
-                'STANDARDS_EXECUTABLE_CONFIG' => '', 'STANDARDS_RECTOR_ENABLED' => 'false',
-                'STANDARDS_RUNNER_ENVIRONMENT' => 'github-hosted',
-                'STANDARDS_HEAD_REPOSITORY' => 'consumer/cli', 'STANDARDS_REPOSITORY' => 'consumer/cli',
-                'STANDARDS_EVENT' => 'pull_request', 'STANDARDS_BASE' => str_repeat('2', 40), 'STANDARDS_HEAD' => str_repeat('3', 40),
-            ]],
-        ] as [$file, $step, $variable, $environment]) {
-            $script = $this->guard($file, $step);
-            if ('STANDARDS_JOB_JSON' === $variable) {
-                $valid = $this->guardResult($script, [...$environment, $variable => $this->identity()]);
-                self::assertSame(0, $valid['status'], $file . ': valid control');
-                self::assertStringContainsString('repository=php-fast-forward/code-standards', $valid['output']);
-            }
+        $environment = [
+            'STANDARDS_RUNNER_OS' => 'Linux',
+            'STANDARDS_EXECUTABLE_CONFIG' => '', 'STANDARDS_RECTOR_ENABLED' => 'false',
+            'STANDARDS_RUNNER_ENVIRONMENT' => 'github-hosted',
+            'STANDARDS_HEAD_REPOSITORY' => 'consumer/cli', 'STANDARDS_REPOSITORY' => 'consumer/cli',
+            'STANDARDS_EVENT' => 'pull_request', 'STANDARDS_BASE' => str_repeat('2', 40), 'STANDARDS_HEAD' => str_repeat('3', 40),
+        ];
+        foreach (['code-standards-check.yml', 'code-standards-analysis.yml'] as $file) {
+            $script = $this->guard($file, 'Reject privileged events and invalid refs');
+            $valid = $this->guardResult($script, [...$environment, 'STANDARDS_JOB_JSON' => $this->identity()]);
+            self::assertSame(0, $valid['status'], $file . ': valid control');
+            self::assertStringContainsString('repository=php-fast-forward/code-standards', $valid['output']);
+
             foreach ($invalid as $scenario => $json) {
-                $result = $this->guardResult($script, [...$environment, $variable => $json]);
+                $result = $this->guardResult($script, [...$environment, 'STANDARDS_JOB_JSON' => $json]);
 
                 self::assertNotSame(0, $result['status'], $file . ': ' . $scenario);
                 self::assertSame('', $result['output'], $file . ': ' . $scenario);

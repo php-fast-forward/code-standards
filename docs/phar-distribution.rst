@@ -53,7 +53,16 @@ contributor tools, so their runtime roots must be selected explicitly from
 package records with plugins and scripts disabled. The checkout manifests,
 installed vendor and consumer dependency graph are unchanged.
 
-The workflow then calls Box directly:
+To run the PHAR suite locally, install the locked development dependencies
+first. Use PHP 8.3 and Box 4.7.1. Create the temporary build directory in the
+same shell as the test command. In Actions the runner already supplies it.
+
+.. code-block:: sh
+
+   RUNNER_TEMP="$(mktemp -d "${TMPDIR:-/tmp}/standards-build.XXXXXX")"
+
+Run these commands from the checkout root. Keep the directory until the
+consumer tests finish.
 
 .. code-block:: console
 
