@@ -1,8 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<phpunit bootstrap="vendor/autoload.php" cacheDirectory=".phpunit.cache" failOnWarning="true" failOnRisky="true">
+<phpunit bootstrap="vendor/autoload.php" cacheDirectory=".phpunit.cache"
+         failOnWarning="true" failOnRisky="true" failOnEmptyTestSuite="true"
+         defaultTestSuite="unit,functional,integration,workflow,archive">
     <testsuites>
-        <testsuite name="regression">
-            <directory>tests</directory>
+        <testsuite name="unit">
+            <directory>tests/Unit</directory>
+            <directory>tests/Standards</directory>
+        </testsuite>
+        <testsuite name="functional">
+            <directory>tests/Analysis</directory>
+            <directory>tests/Console</directory>
+            <directory>tests/Refactoring</directory>
+        </testsuite>
+        <testsuite name="integration">
+            <directory>tests/Config</directory>
+            <directory>tests/Integration</directory>
+            <directory>tests/Process</directory>
+            <directory>tests/ServiceProvider</directory>
+        </testsuite>
+        <testsuite name="workflow">
+            <directory>tests/Automation</directory>
+        </testsuite>
+        <testsuite name="archive">
+            <file>tests/Distribution/ArchiveTest.php</file>
+        </testsuite>
+        <testsuite name="phar">
+            <file>tests/Distribution/PharConsumerTest.php</file>
+        </testsuite>
+        <testsuite name="twig">
+            <directory>tests/Evaluation/Twig</directory>
         </testsuite>
     </testsuites>
 </phpunit>
