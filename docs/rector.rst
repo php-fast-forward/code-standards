@@ -3,7 +3,9 @@ Explicit semantic refactoring
 
 The opt-in ``refactor`` command previews native semantic transformations and applies them only when explicitly requested. It does not select a migration profile or authorize publication. ``check`` and ``fix`` never invoke the semantic runner. The separate invocable command uses the existing container factories and process transport.
 
-The build manifest requires Rector ``^2.8.2`` and PHPStan ``^2.3.3``. Rector 2.4.2 accessed PHPStan's internal ``RichParser::$container`` property, which is absent in newer PHPStan versions; that older combination failed before rule execution. Rector 2.8.2 creates its parser through a native factory compatible with PHPStan 2.3.3. The minimum versions advance together so contributor builds cannot resolve the older incompatible Rector with newer PHPStan. Consumers receive that locked pair inside the ready executable. Both constraints permit subsequent compatible minor releases. PHPStan is an engine dependency here, not a newly exposed analysis command. Dependency updates require the real integration fixtures below. Native configuration is the only extension point; no PHP parser, configuration translator or engine framework is introduced. Configuration paths resolve from ``--directory`` or the current directory. This command deliberately uses the configuration's whole-project paths rather than borrowing the formatter's changed-file list.
+Configuration paths resolve from ``--directory`` or the current directory.
+Rector uses the configuration's whole-project paths, independent of Git selection.
+Save the following example as ``rector.php`` and adapt its target and paths.
 
 .. code-block:: php
 
@@ -20,7 +22,14 @@ The build manifest requires Rector ``^2.8.2`` and PHPStan ``^2.3.3``. Rector 2.4
        ->withCache(sys_get_temp_dir() . '/my-project-rector/' . hash('sha256', __DIR__))
        ->withoutParallel();
 
-The target is a required consumer decision, independent of the host PHP. Declare it with native ``withPhpVersion()`` or ``RectorConfig::phpVersion()``, directly or in an imported native configuration. Composer constraints and Rector's runtime fallback do not satisfy this explicit target requirement. ``withPhpVersion`` limits supported transformations; it does not downgrade existing code or select PHP migration sets. Review any later ``withPhpSets`` selection separately. The command does not infer or overwrite target, rule, cache, bootstrap, parallelism or path choices. Configure generated caches separately from owned source, with a directory unique to the checkout. No consumer dependency/lock update occurs. Rector 2.8.2 uses its configured file cache in CI as well as local runs. The command preserves that native selection; generated cache files are separate from consumer-owned source, configuration and lock files.
+Choose a PHP target explicitly with native ``withPhpVersion()`` or
+``RectorConfig::phpVersion()``, directly or in an imported configuration.
+Composer constraints and the host PHP version cannot supply the target.
+``withPhpVersion`` limits transformations without downgrading existing code
+or selecting migration sets. Review any ``withPhpSets`` selection separately.
+Native configuration controls rules, bootstrap, parallelism, paths and cache.
+Keep generated caches outside source in a location unique to the checkout.
+This command does not update consumer dependencies or the lock.
 
 .. code-block:: console
 
@@ -30,7 +39,11 @@ The target is a required consumer decision, independent of the host PHP. Declare
    # For a larger project, choose an explicit finite per-subprocess budget:
    php vendor/bin/code-standards refactor --config=rector.php --directory=/project --timeout=900
 
-Preview passes native ``--dry-run``. Explicit apply performs one write pass and then a dry-run verification; remaining differences fail. Native exits are 0 for clean/success, 1 for processing errors or subprocess timeouts and 2 for proposed changes. Controlled invocation, empty-rule and invalid-inventory errors also return 2, with an error diagnostic. Other native fatal exits propagate unchanged. Rector 2.8.2 uses ``-n`` for dry-run and does not expose the ECS ``--no-interaction`` option; its native flags are not translated blindly.
+Preview passes native ``--dry-run``. Explicit apply performs one write pass
+and then a dry-run verification. Remaining differences fail. Native exits are
+0 for clean/success, 1 for processing errors or subprocess timeouts and 2 for
+proposed changes. Controlled invocation, empty-rule and invalid-inventory errors
+also return 2 with an error diagnostic. Other native fatal exits propagate unchanged.
 
 ``--timeout`` accepts a positive whole number of seconds and defaults to 300. It bounds each Rector subprocess separately: preflight inventory, processing and post-apply verification receive the same limit. Fractional, negative, zero, nonfinite and overflowing values are rejected; no unlimited mode is exposed. The option changes this refactor invocation, leaving Git's 120-second captured transport default and formatting's 300-second default unchanged. Native Rector process/parallel-worker limits remain native configuration decisions.
 
@@ -65,6 +78,13 @@ Rector preview, report/fail policies and bounded summaries.
 
 Executable configuration and initialization boundary
 ----------------------------------------------------
+
+The build manifest's ``require-dev`` section sets Rector and PHPStan constraints.
+The release lock fixes the exact engine pair inside each executable. PHPStan is
+an engine dependency. There is no standalone type-analysis command.
+Review the pair together when updating dependencies. For example, Rector 2.4.2
+used PHPStan's removed ``RichParser::$container`` property and failed before rule
+execution. Rector 2.8.2 used a native factory compatible with PHPStan 2.3.3.
 
 The command first asks native ``list-rules --output-format=json`` for the selected configuration's rules. A temporary, tool-owned native PHP wrapper imports that configuration into Rector's own initialized container and checks its public parameter API for an explicit PHP target. After native rule skips are applied, Rector's own ``ConfigInitializer::areSomeRectorsLoaded()`` must confirm an effective rule before inventory loading. This rejects an empty configuration even when native service discovery lists an unconfigured helper rule. The wrapper is removed after preflight, including failures; selected source and consumer configuration are not rewritten. The actual ``process`` commands keep the original config path and cache identity. Missing or invalid native targets fail without semantic writes. An empty or invalid inventory is rejected without calling ``process``: native Rector otherwise can generate ``rector.php`` and return success even during dry-run. Missing explicit configuration is rejected before launch.
 

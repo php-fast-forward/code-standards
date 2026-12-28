@@ -1,27 +1,32 @@
 First check and explicit fix
 ============================
 
-Run these commands at the Git checkout root after installation:
+Run a read-only check at the Git checkout root after installation.
+The built-in preset requires no configuration file.
 
 .. code-block:: console
 
-   php vendor/bin/code-standards check --all
-   php vendor/bin/code-standards fix --all
-   php vendor/bin/code-standards check --all
+   vendor/bin/code-standards check --all
 
-``check`` reports syntax/style violations without changing source. ``fix``
-explicitly allows ECS to edit selected sources. It does not commit, push, update
-locks or install dependencies. Inspect its diff even on failure: a formatter
-batch can have partially changed files before another batch fails.
+Exit 0 means the selection passed or contained no eligible files. If a file
+was missed, check ``git ls-files`` and the project's ``.gitignore`` rules.
+The tool reads tracked working-tree files, including local edits. It skips
+untracked files. To see file counts, use ``check --all --format=json``.
 
-A successful formatter batch is followed by a read-only verification. Some
-interacting rules need another explicit fix pass; remaining violations are
-reported as failure, not hidden behind a successful formatter exit.
+For a nonzero exit, read the diagnostic first. Correct syntax errors before
+formatting. If Git rejects the project directory, run from the checkout root
+or pass its absolute path with ``--directory``. See the
+`command guide <../usage/commands.rst>`__ for selection and exit codes.
+
+Apply formatting only after reviewing the findings and checking local edits.
+This changes source without committing, pushing or updating dependencies.
 
 .. code-block:: console
 
-   php vendor/bin/code-standards help check
-   php vendor/bin/code-standards check --all --directory=/absolute/project/path
+   vendor/bin/code-standards fix --all
+   git diff
+   vendor/bin/code-standards check --all
 
-The selected directory must be a Git checkout root. Nested directories, bare
-repositories and projects without Git are rejected with an objective error.
+Inspect the diff even if the command failed. An earlier batch may have changed
+files. Each successful batch is checked again. Remaining violations produce a
+nonzero exit and may require another explicitly requested pass.

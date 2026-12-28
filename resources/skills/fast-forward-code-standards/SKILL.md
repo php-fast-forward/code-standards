@@ -2,9 +2,9 @@
 name: fast-forward-code-standards
 description: Use Fast Forward Code Standards to check PHP syntax and formatting, apply an explicitly requested style fix, configure native ECS overrides, preview opt-in Rector changes, analyze magic numbers, or adopt its changed-file PR workflow. Use fast-forward-phpdoc for source-documentation authoring instead.
 license: MIT
-compatibility: Supports fast-forward/code-standards ^0.5.0, PHP ^8.3, Git and the PHP extensions declared by the installed package (including Phar and zlib). Native XML magic-number reports additionally require ext-dom. Inspect the installed version and help; do not silently upgrade an incompatible consumer.
+compatibility: Verified with fast-forward/code-standards 0.11.1, PHP ^8.3, Git and the extensions declared by the installed package (including Phar and zlib). Native XML magic-number reports additionally require ext-dom. Inspect the installed version and help before use.
 metadata:
-  api-baseline: fast-forward/code-standards ^0.5.0
+  api-baseline: fast-forward/code-standards 0.11.1
   repository: https://github.com/php-fast-forward/code-standards
 ---
 
@@ -12,8 +12,9 @@ metadata:
 
 Work from the consumer's Git root. Read its instructions, Git status, PHP
 requirements and style configuration first. Preserve local work and constraints.
-This skill supports the published `^0.5.0` command contract; inspect compatible
-source/help for an older installation rather than upgrading it implicitly.
+The examples use the published 0.11.1 command contract. Development minors can
+break compatibility. Inspect the installed commands and help before use and
+never upgrade the consumer implicitly.
 Executing on the tool's PHP does not certify the consumer's minimum PHP.
 
 ## Check first

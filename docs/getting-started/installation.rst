@@ -1,19 +1,23 @@
 Installation and compatibility
 ==============================
 
-Install a verified published Composer version in the consumer Git project:
+Install the development tool at the root of a Git checkout. You need Composer,
+PHP ^8.3 and the extensions in the package manifest, including Phar and zlib.
+Native XML magic-number reports also need DOM. The executing PHP parses selected
+sources, so choose a runtime compatible with your project.
 
 .. code-block:: console
 
    composer require --dev fast-forward/code-standards
+   composer show fast-forward/code-standards
    vendor/bin/code-standards list
-   vendor/bin/code-standards check --all
 
-Composer's binary proxy targets ``dist/code-standards`` directly. The package
-contains a ready executable; consumers run no build and resolve no internal tool
-libraries. PHP ^8.3, Git, and the extensions declared in ``composer.json`` are
-required, including Phar and zlib. Native XML magic-number reports also need DOM.
-The executing PHP parses selected sources; it does not emulate an older PHP.
+Version 0.11.0 introduced the ready executable. Composer's binary proxy targets
+``dist/code-standards`` directly, so consumers run no build and resolve no
+internal tool libraries. Confirm the installed version and available commands
+before following the `first check <quickstart.rst>`__. If the proxy is missing,
+check whether the installation omitted development dependencies and inspect
+``composer config bin-dir --absolute`` for a custom binary directory.
 
 Optional Composer scripts may invoke ``code-standards check --all`` and
 ``code-standards fix --all``. The latter requires explicit formatting authority.
