@@ -318,6 +318,9 @@ library fixtures and synthetic GET responses, without credentials or network.
 
 A green ordinary PR check is not an authenticated lookup result. The protected
 environment permits main and concrete release tags, so this manual pilot requires
-separate human integration before dispatch. Review the resulting lookup log for
-API/authentication errors; zero reported updates alone does not establish that a
-lookup succeeded. No bump PR, merge or publication is authorized by the preview.
+separate human integration before dispatch. The verifier requires a completed
+structured report for every managed source,
+with resolved current versions and no skipped lookups, warnings or errors. Zero
+candidate updates passes only after that proof; logs stay in the temporary
+runner and are not uploaded as artifacts. No bump PR, merge or publication is
+authorized by the preview.

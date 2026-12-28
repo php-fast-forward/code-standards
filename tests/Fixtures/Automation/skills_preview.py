@@ -16,6 +16,10 @@ match = re.search(r"          python3 - <<'PYCODE'\n(.*?)          PYCODE", work
 if match is None:
     raise RuntimeError('Expected the real workflow guard')
 CODE = textwrap.dedent(match.group(1))
+validation = re.search(r"          python3 - <<'VALIDATE'\n(.*?)          VALIDATE", workflow, re.S)
+if validation is None:
+    raise RuntimeError('Expected the real lookup verifier')
+VERIFY = textwrap.dedent(validation.group(1))
 
 class PilotTests(unittest.TestCase):
  def run_guard(self,root,blocked=False,renamed=False,stale=False,invalid=False):
@@ -53,5 +57,28 @@ class PilotTests(unittest.TestCase):
    p=Path(tmp)
    with self.assertRaises(json.JSONDecodeError):self.run_guard(p,invalid=True)
    self.assertFalse((p/'skills.json').exists())
+
+ def run_verify(self, root, changes=None, warning=False, report=True):
+  manifest={'sources':[{'from':'dir','path':'resources/skills'}, {'from':'github','package':'php-fast-forward/changelog','ref':'^0.7.1'}, {'from':'github','package':'php-fast-forward/.github','ref':'v0.3.0'}]}
+  deps=[{'depName':'php-fast-forward/changelog','currentValue':'^0.7.1','currentVersion':'0.7.3','updates':[]}, {'depName':'php-fast-forward/.github','currentValue':'v0.3.0','currentVersion':'v0.3.0','updates':[]}]
+  if changes:changes(deps)
+  rows=[{'level':20,'msg':'packageFiles with updates','config':{'jsonata':[{'deps':deps}]}}] if report else []
+  if warning:rows.append({'level':40,'msg':'synthetic skipped lookup'})
+  (root/'skills.json').write_text(json.dumps(manifest));log=root/'lookup.jsonl';log.write_text(''.join(json.dumps(row)+'\n' for row in rows))
+  with patch.dict(os.environ,{'SKILLS_LOG_FILE':str(log),'GITHUB_WORKSPACE':str(root),'GITHUB_STEP_SUMMARY':str(root/'summary')}):
+   exec(compile(VERIFY,'workflow-lookup-verifier','exec'),{})
+ def test_complete_zero_update_lookup_is_accepted(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   p=Path(tmp);self.run_verify(p);self.assertIn('Verified 2 authenticated GitHub skill lookups; 0 candidate updates',(p/'summary').read_text())
+ def test_skipped_unresolved_and_warning_lookups_never_look_green(self):
+  for kind in ['skip','unresolved','warning']:
+   with self.subTest(kind=kind),tempfile.TemporaryDirectory() as tmp:
+    changes=(lambda d:d[0].update(skipReason='github-token-required')) if kind=='skip' else ((lambda d:d[0].pop('currentVersion')) if kind=='unresolved' else None)
+    with self.assertRaises(SystemExit):self.run_verify(Path(tmp),changes=changes,warning=kind=='warning')
+ def test_missing_or_mismatched_reports_fail_closed(self):
+  for kind in ['missing','mismatched','duplicate']:
+   with self.subTest(kind=kind),tempfile.TemporaryDirectory() as tmp:
+    changes=(lambda d:d[0].update(depName='other/repo')) if kind=='mismatched' else ((lambda d:d.append(d[0].copy())) if kind=='duplicate' else None)
+    with self.assertRaises(SystemExit):self.run_verify(Path(tmp),changes=changes,report=kind!='missing')
 
 if __name__=='__main__':unittest.main(argv=[sys.argv[0]])

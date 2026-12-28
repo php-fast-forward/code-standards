@@ -164,11 +164,49 @@ jobs:
           renovate-version: 45.57.0
           token: ${{ steps.app.outputs.token }}
           mount-docker-socket: false
+          docker-volumes: /tmp:/tmp
+          additional-env-list: |
+            LOG_FILE
+            LOG_FILE_LEVEL
         env:
           LOG_LEVEL: debug
+          LOG_FILE: /tmp/skills-renovate-${{ github.run_id }}-${{ github.run_attempt }}.jsonl
+          LOG_FILE_LEVEL: debug
           RENOVATE_PLATFORM: local
           RENOVATE_DRY_RUN: lookup
           GITHUB_COM_TOKEN: ${{ steps.app.outputs.token }}
+
+      - name: Require resolved authenticated lookups for every managed source
+        if: steps.guard.outputs.eligible == 'true'
+        env:
+          SKILLS_LOG_FILE: /tmp/skills-renovate-${{ github.run_id }}-${{ github.run_attempt }}.jsonl
+        shell: bash
+        run: |
+          python3 - <<'VALIDATE'
+          import collections, json, os, re
+          from pathlib import Path
+          rows = [json.loads(line) for line in Path(os.environ['SKILLS_LOG_FILE']).read_text().splitlines() if line.strip()]
+          if any(row.get('level', 0) >= 40 for row in rows):
+              raise SystemExit('Lookup emitted warnings/errors; inspect masked workflow output')
+          reports = [row for row in rows if row.get('msg') == 'packageFiles with updates']
+          if len(reports) != 1:
+              raise SystemExit('No unique completed lookup report was produced')
+          manifest = json.loads((Path(os.environ['GITHUB_WORKSPACE']) / 'skills.json').read_text())
+          pattern = re.compile(r'(\^|~)?v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z')
+          expected = collections.Counter((s['package'], s['ref']) for s in manifest['sources']
+              if s.get('from') == 'github' and isinstance(s.get('ref'), str) and pattern.fullmatch(s['ref']))
+          deps = [dep for file in reports[0].get('config', {}).get('jsonata', []) for dep in file.get('deps', [])]
+          actual = collections.Counter((dep.get('depName'), dep.get('currentValue')) for dep in deps)
+          if not expected or actual != expected:
+              raise SystemExit('Resolved dependency identities differ from the exact manifest')
+          if any(dep.get('skipReason') or not isinstance(dep.get('currentVersion'), str)
+                 or not dep['currentVersion'] or not isinstance(dep.get('updates'), list) for dep in deps):
+              raise SystemExit('At least one source lookup was skipped or unresolved')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('Verified ' + str(len(deps)) + ' authenticated GitHub skill lookups; '
+                  + str(sum(len(dep['updates']) for dep in deps)) + ' candidate updates. No PR or manifest change was created.\n')
+          print('Verified completed lookups for every managed skill source.')
+          VALIDATE
 
       - name: Confirm the snapshot remains unchanged
         if: steps.guard.outputs.eligible == 'true'

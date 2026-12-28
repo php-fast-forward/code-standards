@@ -90,6 +90,8 @@ final class WorkflowTest extends TestCase
         self::assertStringContainsString('RENOVATE_PLATFORM: local', $workflow);
         self::assertStringContainsString('RENOVATE_DRY_RUN: lookup', $workflow);
         self::assertStringContainsString('GITHUB_COM_TOKEN: ${{ steps.app.outputs.token }}', $workflow);
+        self::assertStringContainsString('Require resolved authenticated lookups for every managed source', $workflow);
+        self::assertStringContainsString('LOG_FILE_LEVEL: debug', $workflow);
         self::assertStringContainsString('sha256sum --check "$RUNNER_TEMP/skills-pilot.sha256"', $workflow);
         self::assertSame(1, preg_match("~<<'JSON'\n(.*?)          JSON~s", $workflow, $match));
         $config = json_decode($match[1], true, flags: JSON_THROW_ON_ERROR);
@@ -111,7 +113,7 @@ final class WorkflowTest extends TestCase
         $process = new Process(['python3', $root . '/tests/Fixtures/Automation/skills_preview.py', $root . '/.github/workflows/repository-skills-renovate-preview.yml'], timeout: 30);
         $process->run();
         self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        self::assertStringContainsString('Ran 4 tests', $process->getErrorOutput());
+        self::assertStringContainsString('Ran 7 tests', $process->getErrorOutput());
     }
 
     /** A candidate's self-reported manifest must not authorize its first execution. */
