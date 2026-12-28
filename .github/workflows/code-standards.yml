@@ -3,7 +3,7 @@ on:
   workflow_call:
     inputs:
       runs-on:
-        description: JSON Linux self-hosted labels for data-only same-repository PR checks; executable config, Rector and forks use hosted Ubuntu.
+        description: JSON runner selector for data-only same-repository PR checks; executable config, Rector and forks use hosted Ubuntu. Linux is required.
         default: '["ubuntu-latest"]'
         type: string
       php-version:

@@ -28,12 +28,13 @@ Following Changelog's separation:
 The project's own consumer call is declared in ``repository-pr-standards.yml`` with only the native ``pull_request`` trigger. Its ``reusable-check`` job retains the same inputs and nested job IDs; the top-level workflow is named ``Repository: PR Standards``. ``Repository: Quality`` retains its PHP matrix and project checks on PRs, main pushes and manual dispatch. This separates the PR-only execution surface from events that can write default-branch caches without changing required-check settings.
 
 The reusable runs only on ``pull_request``, on ``ubuntu-latest`` by default,
-with ``contents: read``. The optional ``runs-on`` string accepts a JSON array
-of Linux self-hosted labels, including both ``self-hosted`` and ``Linux``.
+with ``contents: read``. The optional ``runs-on`` string accepts a JSON runner
+selector, such as ``["self-hosted","Linux"]`` or ``{"group":"Default"}``,
+and is decoded with ``fromJSON``. The selected runner must use Linux.
 Only same-repository PR jobs that do not execute consumer configuration honor
-this custom selection. Forks, non-PR events, other valid JSON shapes/labels,
+this custom selection. Forks, non-PR events,
 check jobs with non-empty ``config`` and analysis jobs with Rector enabled use
-hosted Ubuntu before scheduling. Invalid JSON or label types fail native workflow
+hosted Ubuntu before scheduling. Invalid JSON or runner selectors fail native workflow
 validation; this is not an arbitrary-platform interface. The non-PR guard still
 rejects execution. A Bash pre-checkout guard additionally requires actual Linux,
 and rejects self-hosted execution with foreign heads, ECS config or Rector.
