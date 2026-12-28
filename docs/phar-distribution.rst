@@ -16,8 +16,10 @@ install it or commit a rebuilt executable manually.
 Quality compiles once with PHP 8.3 when a PR changes runtime or build inputs,
 including the Composer manifests/lock, source, configuration, resources, stub,
 compiled executable or distribution tests. Unknown paths also request a build.
-Documentation, ordinary tests, changelog fragments and unrelated workflow-only
-changes keep the existing executable. An unavailable comparison base requests
+On ordinary PRs, documentation, ordinary tests, changelog fragments and
+unrelated workflow-only changes keep the existing executable. The managed
+``changelog/version-phar`` PR always rebuilds, even when only release notes
+changed. An unavailable comparison base requests
 a build. Dependabot updates therefore rebuild when they change the locked
 runtime; unchanged compiled bytes do not create an autocommit.
 PR input selection compares against the merge base, so unrelated changes on
@@ -110,7 +112,8 @@ they are not a second compiler or installer.
 Before parsing or executing the committed executable, CI compares every byte to
 the fresh build with ``cmp``. A modified stub or forged embedded metadata cannot
 authorize execution. Comparison read errors fail; differing bytes require a
-refresh. Fixed timestamps and sorted entries make repeat builds reproducible in
+refresh. A matching file must also be executable. Fixed timestamps and sorted
+entries make repeat builds reproducible in
 the qualified CI environment, not every arbitrary toolchain.
 
 Only after every source check and runtime qualification succeeds does CI retain
@@ -142,8 +145,11 @@ reviewed version PRs whose current-head checks pass. PRs created with
 ``opened``, ``synchronize`` and ``reopened`` runs requiring approval; do not
 assume those runs execute automatically. Native feedback validates ownership
 and generated files; it does not replace code review or the project's Quality
-checks. Main's explicit Quality dependency qualifies the immutable source base
-independently of that approval-dependent delivery.
+checks. Approve the pending Quality run after reviewing the proposed changes.
+Check the current PR head for a successful ``compiled`` job. It requires input
+selection and the source matrix to pass. Only an explicit no-build decision
+allows both artifact jobs to be skipped. A changed head needs new checks.
+Manual and main runs report ``Qualified build`` separately from the PR check.
 
 Publication
 -----------

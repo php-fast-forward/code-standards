@@ -36,7 +36,9 @@ final class WorkflowTest extends TestCase
         self::assertStringContainsString('run: composer check', $quality);
         self::assertSame(1, substr_count($quality, 'box compile'));
         self::assertStringContainsString('needs: build', $quality);
-        self::assertStringContainsString('needs: [build, tests, runtime]', $quality);
+        self::assertStringContainsString("needs: [inputs, build, tests, runtime]\n    if: always()", $quality);
+        self::assertStringNotContainsString('run: composer validate --strict', $quality);
+        self::assertStringContainsString('@composer validate --strict', file_get_contents(dirname(__DIR__, 2) . '/composer.json'));
     }
 
     /** Keeps approved external Actions on stable version labels without duplicating their current versions. */
@@ -98,6 +100,7 @@ final class WorkflowTest extends TestCase
                     unlink($directory . '/dist/code-standards');
                 } else {
                     file_put_contents($directory . '/dist/code-standards', $candidate);
+                    chmod($directory . '/dist/code-standards', 0755);
                 }
                 file_put_contents($directory . '/output', '');
                 $process = new Process(['bash', '-c', $script], $directory, [
@@ -108,9 +111,36 @@ final class WorkflowTest extends TestCase
                 self::assertSame(null === $candidate ? 2 : 0, $process->getExitCode(), $process->getErrorOutput());
                 self::assertSame(null === $candidate ? '' : ('reviewed bytes' === $candidate ? "stale=false\n" : "stale=true\n"), file_get_contents($directory . '/output'));
                 self::assertFileDoesNotExist($directory . '/executed');
+                if ('reviewed bytes' === $candidate) {
+                    chmod($directory . '/dist/code-standards', 0644);
+                    file_put_contents($directory . '/output', '');
+                    $process->mustRun();
+                    self::assertSame("stale=true\n", file_get_contents($directory . '/output'));
+                }
             }
         } finally {
             (new Filesystem())->remove($directory);
+        }
+    }
+
+    /** Only a deliberate no-build decision can omit artifact qualification. */
+    public function testCompiledGateRejectsIncompleteQualification(): void
+    {
+        $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-ci.yml');
+        self::assertSame(1, preg_match('~  compiled:\n.*?        run: \|\n(.*?)(?=      - )~s', $workflow, $matches));
+        $script = preg_replace('/^          /m', '', $matches[1]);
+        $built = ['INPUTS' => 'success', 'TESTS' => 'success', 'REQUESTED' => 'true', 'BUILD' => 'success', 'RUNTIME' => 'success', 'ARTIFACT' => '42', 'STALE' => 'false'];
+        $docs = ['REQUESTED' => 'false', 'BUILD' => 'skipped', 'RUNTIME' => 'skipped', 'ARTIFACT' => '', 'STALE' => ''] + $built;
+        foreach ([$built, $docs] as $valid) {
+            (new Process(['bash', '-e', '-c', $script], env: $valid))->mustRun();
+            foreach (['INPUTS', 'TESTS'] as $job) {
+                foreach (['failure', 'cancelled', 'skipped'] as $result) {
+                    self::assertSame(1, (new Process(['bash', '-e', '-c', $script], env: [$job => $result] + $valid))->run());
+                }
+            }
+        }
+        foreach ([['REQUESTED' => ''], ['BUILD' => 'skipped'], ['RUNTIME' => 'cancelled'], ['BUILD' => 'failure'], ['ARTIFACT' => ''], ['STALE' => '']] as $change) {
+            self::assertSame(1, (new Process(['bash', '-e', '-c', $script], env: $change + $built))->run());
         }
     }
 
@@ -187,6 +217,7 @@ final class WorkflowTest extends TestCase
         try {
             $git(['init', '--quiet']);
             $git(['commit', '--quiet', '--allow-empty', '-m', 'base']);
+            $environment['GITHUB_HEAD_REF'] = 'feature';
             foreach (['docs/example.rst' => false, 'tests/UnitTest.php' => false, '.changelog/example.md' => false, 'composer.lock' => true, 'resources/template.txt' => true, 'dist/code-standards' => true, 'tests/Distribution/ArchiveTest.php' => true, 'unknown-input' => true] as $path => $expected) {
                 $base = $git(['rev-parse', 'HEAD']);
                 (new Filesystem())->dumpFile($directory . '/' . $path, 'fixture');
@@ -196,6 +227,20 @@ final class WorkflowTest extends TestCase
                 $process = new Process(['bash', '-e', '-o', 'pipefail', '-c', $script], $directory, $environment + ['BASE' => $base, 'HEAD' => $git(['rev-parse', 'HEAD']), 'EVENT' => 'pull_request']);
                 $process->mustRun();
                 self::assertSame('build=' . ($expected ? 'true' : 'false') . "\n", file_get_contents($directory . '/output'), $path);
+            }
+            $versionBase = $git(['rev-parse', 'HEAD']);
+            (new Filesystem())->dumpFile($directory . '/CHANGELOG.md', 'release');
+            $git(['add', 'CHANGELOG.md']);
+            $git(['commit', '--quiet', '-m', 'version']);
+            foreach (['changelog/version-phar' => 'true', 'docs' => 'false'] as $branch => $expected) {
+                $environment['GITHUB_HEAD_REF'] = $branch;
+                file_put_contents($directory . '/output', '');
+                (new Process(['bash', '-e', '-o', 'pipefail', '-c', $script], $directory, $environment + [
+                    'BASE' => $versionBase,
+                    'HEAD' => $git(['rev-parse', 'HEAD']),
+                    'EVENT' => 'pull_request',
+                ]))->mustRun();
+                self::assertSame("build=$expected\n", file_get_contents($directory . '/output'), $branch);
             }
             $ancestor = $git(['rev-parse', 'HEAD']);
             $git(['checkout', '--quiet', '-b', 'main-advanced']);
