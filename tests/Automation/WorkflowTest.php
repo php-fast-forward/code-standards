@@ -116,31 +116,16 @@ final class WorkflowTest extends TestCase
                     file_put_contents($directory . '/output', '');
                     $process->mustRun();
                     self::assertSame("stale=true\n", file_get_contents($directory . '/output'));
+                    unlink($directory . '/dist/code-standards');
+                    symlink('../code-standards', $directory . '/dist/code-standards');
+                    file_put_contents($directory . '/output', '');
+                    self::assertSame(2, $process->run());
+                    self::assertSame('', file_get_contents($directory . '/output'));
+                    unlink($directory . '/dist/code-standards');
                 }
             }
         } finally {
             (new Filesystem())->remove($directory);
-        }
-    }
-
-    /** Only a deliberate no-build decision can omit artifact qualification. */
-    public function testCompiledGateRejectsIncompleteQualification(): void
-    {
-        $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-ci.yml');
-        self::assertSame(1, preg_match('~  compiled:\n.*?        run: \|\n(.*?)(?=      - )~s', $workflow, $matches));
-        $script = preg_replace('/^          /m', '', $matches[1]);
-        $built = ['INPUTS' => 'success', 'TESTS' => 'success', 'REQUESTED' => 'true', 'BUILD' => 'success', 'RUNTIME' => 'success', 'ARTIFACT' => '42', 'STALE' => 'false'];
-        $docs = ['REQUESTED' => 'false', 'BUILD' => 'skipped', 'RUNTIME' => 'skipped', 'ARTIFACT' => '', 'STALE' => ''] + $built;
-        foreach ([$built, $docs] as $valid) {
-            (new Process(['bash', '-e', '-c', $script], env: $valid))->mustRun();
-            foreach (['INPUTS', 'TESTS'] as $job) {
-                foreach (['failure', 'cancelled', 'skipped'] as $result) {
-                    self::assertSame(1, (new Process(['bash', '-e', '-c', $script], env: [$job => $result] + $valid))->run());
-                }
-            }
-        }
-        foreach ([['REQUESTED' => ''], ['BUILD' => 'skipped'], ['RUNTIME' => 'cancelled'], ['BUILD' => 'failure'], ['ARTIFACT' => ''], ['STALE' => '']] as $change) {
-            self::assertSame(1, (new Process(['bash', '-e', '-c', $script], env: $change + $built))->run());
         }
     }
 

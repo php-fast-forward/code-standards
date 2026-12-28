@@ -94,12 +94,22 @@ final class WorkflowContextTest extends TestCase
     public function testCompiledUpdateRejectsFailedSkippedOrCancelledQualification(): void
     {
         $script = $this->guard('repository-ci.yml', 'Require successful source and artifact qualification');
-        $valid = ['BUILD' => 'success', 'TESTS' => 'success', 'RUNTIME' => 'success'];
-        self::assertSame(0, $this->guardResult($script, $valid)['status']);
-        foreach (array_keys($valid) as $job) {
-            foreach (['failure', 'skipped', 'cancelled', ''] as $result) {
-                self::assertNotSame(0, $this->guardResult($script, [...$valid, $job => $result])['status'], $job . ': ' . $result);
+        $source = ['INPUTS' => 'success', 'TESTS' => 'success'];
+        $built = $source + ['REQUESTED' => 'true', 'BUILD' => 'success', 'RUNTIME' => 'success', 'ARTIFACT' => '42', 'STALE' => 'false'];
+        $docs = $source + ['REQUESTED' => 'false', 'BUILD' => 'skipped', 'RUNTIME' => 'skipped', 'ARTIFACT' => '', 'STALE' => ''];
+        foreach ([$built, $docs] as $valid) {
+            self::assertSame(0, $this->guardExitCode($script, $valid));
+            foreach (['INPUTS', 'TESTS', 'BUILD', 'RUNTIME'] as $job) {
+                foreach (['failure', 'skipped', 'cancelled', 'success', ''] as $result) {
+                    if ($valid[$job] !== $result) {
+                        self::assertNotSame(0, $this->guardExitCode($script, [$job => $result] + $valid), $job . ': ' . $result);
+                    }
+                }
             }
+        }
+        self::assertSame(0, $this->guardExitCode($script, ['STALE' => 'true'] + $built));
+        foreach (['REQUESTED', 'ARTIFACT', 'STALE'] as $output) {
+            self::assertNotSame(0, $this->guardExitCode($script, [$output => ''] + $built), $output);
         }
     }
 
