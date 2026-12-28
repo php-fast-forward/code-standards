@@ -35,9 +35,9 @@ For a local checkout, provision into a newly owned external directory:
      composer install --working-dir=tests/Evaluation/Twig --no-dev --no-plugins --no-scripts --no-interaction --prefer-dist --no-progress
    TWIG_EVALUATION_AUTOLOAD="$twig_evaluation_runtime/vendor/autoload.php" \
    TWIG_EVALUATION_TEMP="$twig_evaluation_runtime" \
-     php tests/Evaluation/Twig/evaluate.php
+     vendor/bin/phpunit --testsuite=twig
 
-The harness creates and removes only its own randomly named synthetic fixture.
+Each PHPUnit test creates and removes only its own randomly named synthetic fixture.
 It preserves the caller-provisioned runtime. No real consumer checkout is
 analysed or changed by this evaluation.
 

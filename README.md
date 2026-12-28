@@ -323,6 +323,40 @@ Workflow contributor checks also need Bash and jq. Changes use normal current-he
 CI and review gates; this guide does not authorize release, security-setting
 changes or consumer rollout.
 
+### Select tests
+
+`composer test` and the test step in `composer check` run five PHPUnit suites.
+Use the default command in place of the former `--testsuite=regression`.
+
+| Suite | What it exercises |
+| --- | --- |
+| `unit` | In-memory results, parsers and process doubles |
+| `functional` | Command binding and tool orchestration with disposable input files |
+| `integration` | Real processes, Git repositories, installed tools and CLI commands |
+| `workflow` | Workflow contracts, shell steps and analysis helpers |
+| `archive` | Git and Composer export contents |
+
+```sh
+composer test -- --testsuite=unit
+vendor/bin/phpunit --testsuite=integration,workflow
+```
+
+Two additional suites require explicit inputs. For `twig`, follow the
+[isolated Twig setup](docs/twig-evaluation.rst). For `phar`, follow the
+[PHAR build and verification steps](docs/phar-distribution.rst) and use the
+freshly built executable. Neither suite falls back to an unverified checkout
+binary or installs its own tool dependencies.
+
+With both inputs ready, run every suite together. Use `--testsuite=phar` or
+`--testsuite=twig` in place of `--all` to select just one.
+
+```sh
+TWIG_EVALUATION_AUTOLOAD="$twig_evaluation_runtime/vendor/autoload.php" \
+TWIG_EVALUATION_TEMP="$twig_evaluation_runtime" \
+STANDARDS_PHAR="$RUNNER_TEMP/standards-runtime/dist/code-standards" \
+  vendor/bin/phpunit --all
+```
+
 ## 🔗 Links
 
 - [Repository](https://github.com/php-fast-forward/code-standards)
