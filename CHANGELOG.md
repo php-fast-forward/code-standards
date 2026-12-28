@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   ([#134](https://github.com/php-fast-forward/code-standards/pull/134), @dependabot[bot])
 
+- Update the contributor Changelog skill to the 0.7 release line. ([#132](https://github.com/php-fast-forward/code-standards/pull/132), [#131](https://github.com/php-fast-forward/code-standards/issues/131))
+
 ## [0.11.1] - 2026-12-23
 
 ### Changed
