@@ -11,6 +11,14 @@ use Symfony\Component\Process\Process;
 /** Contract assertions complement actionlint and real Git/CLI regressions. */
 final class WorkflowTest extends TestCase
 {
+    private const GIT_ENV = [
+        'GIT_DIR' => false,
+        'GIT_WORK_TREE' => false,
+        'GIT_INDEX_FILE' => false,
+        'GIT_CONFIG_NOSYSTEM' => '1',
+        'GIT_CONFIG_GLOBAL' => '/dev/null',
+    ];
+
     /** Gives the consumer reusable only a native PR trigger while retaining manual project tests. */
     public function testConsumerCallerDeclaresOnlyPullRequestsWithoutRemovingQualityEvents(): void
     {
@@ -32,11 +40,16 @@ final class WorkflowTest extends TestCase
         self::assertMatchesRegularExpression('~^on:\n  pull_request:\n  workflow_dispatch:\n  workflow_call:\n~m', $quality);
         self::assertStringContainsString('value: ${{ jobs.compiled.outputs.artifact }}', $quality);
         self::assertStringContainsString("  tests:\n    runs-on: ubuntu-latest", $quality);
-        self::assertStringContainsString("php: ['8.3', '8.4', '8.5']", $quality);
+        self::assertSame(2, substr_count($quality, "php: ['8.3', '8.4', '8.5']"));
         self::assertStringContainsString('run: composer check', $quality);
         self::assertSame(1, substr_count($quality, 'box compile'));
-        self::assertStringContainsString('needs: build', $quality);
-        self::assertStringContainsString('needs: [build, tests, runtime]', $quality);
+        self::assertStringContainsString("  build:\n    needs: inputs\n    if: needs.inputs.outputs.mode == 'prepare'", $quality);
+        self::assertStringContainsString("  runtime:\n    needs: [inputs, build]", $quality);
+        self::assertStringContainsString("needs.inputs.outputs.mode == 'version' || needs.build.result == 'success'", $quality);
+        self::assertStringContainsString('cancel-in-progress: true', $quality);
+        self::assertStringContainsString("needs: [inputs, build, tests, runtime]\n    if: always()", $quality);
+        self::assertStringNotContainsString('run: composer validate --strict', $quality);
+        self::assertStringContainsString('@composer validate --strict', file_get_contents(dirname(__DIR__, 2) . '/composer.json'));
     }
 
     /** Keeps approved external Actions on stable version labels without duplicating their current versions. */
@@ -49,7 +62,6 @@ final class WorkflowTest extends TestCase
             'actions/checkout',
             'actions/upload-artifact',
             'actions/download-artifact',
-            'stefanzweifel/git-auto-commit-action',
             'shivammathur/setup-php',
             'php-fast-forward/changelog/.github/workflows/changelog.yml',
             'php-fast-forward/changelog/.github/workflows/changelog-pr-status.yml',
@@ -71,83 +83,45 @@ final class WorkflowTest extends TestCase
         }
     }
 
-    /** A candidate's self-reported manifest must not authorize its first execution. */
-    public function testCommittedPharComparisonPrecedesRuntimeQualification(): void
+    /** The checked-out sources can be newer than the last released Composer binary. */
+    public function testOrdinaryChecksUseSourceWithoutACompiledRefresh(): void
     {
-        $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-ci.yml');
-        $comparison = strpos($workflow, 'cmp "$RUNNER_TEMP/code-standards" dist/code-standards');
-        $execution = strpos($workflow, 'STANDARDS_PHAR="$RUNNER_TEMP/phar/code-standards"');
-        self::assertNotFalse($comparison);
-        self::assertNotFalse($execution);
-        self::assertLessThan($execution, $comparison);
-        self::assertStringNotContainsString('STANDARDS_PHAR="$GITHUB_WORKSPACE/dist/code-standards"', $workflow);
-    }
-
-    /** Runs the actual parity step against owned fixtures: differences authorize refresh, I/O errors do not. */
-    public function testBinaryComparisonNeverExecutesCandidateBytesOrMasksReadErrors(): void
-    {
-        $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-ci.yml');
-        self::assertSame(1, preg_match('~id: parity\n        shell: bash\n        run: \|\n(.*?)(?=      - )~s', $workflow, $matches));
-        $script = preg_replace('/^          /m', '', $matches[1]);
-        $directory = sys_get_temp_dir() . '/standards-cmp-' . bin2hex(random_bytes(8));
-        mkdir($directory . '/dist', 0700, true);
-        try {
-            file_put_contents($directory . '/code-standards', 'reviewed bytes');
-            foreach (['reviewed bytes', '<?php file_put_contents("executed", "unreviewed");', null] as $candidate) {
-                if (null === $candidate) {
-                    unlink($directory . '/dist/code-standards');
-                } else {
-                    file_put_contents($directory . '/dist/code-standards', $candidate);
-                }
-                file_put_contents($directory . '/output', '');
-                $process = new Process(['bash', '-c', $script], $directory, [
-                    'RUNNER_TEMP' => $directory,
-                    'GITHUB_OUTPUT' => $directory . '/output',
-                ], timeout: 10);
-                $process->run();
-                self::assertSame(null === $candidate ? 2 : 0, $process->getExitCode(), $process->getErrorOutput());
-                self::assertSame(null === $candidate ? '' : ('reviewed bytes' === $candidate ? "stale=false\n" : "stale=true\n"), file_get_contents($directory . '/output'));
-                self::assertFileDoesNotExist($directory . '/executed');
-            }
-        } finally {
-            (new Filesystem())->remove($directory);
+        $github = dirname(__DIR__, 2) . '/.github';
+        self::assertFileDoesNotExist($github . '/workflows/repository-phar-refresh.yml');
+        $quality = file_get_contents($github . '/workflows/repository-ci.yml');
+        self::assertStringNotContainsString('secrets.', $quality);
+        self::assertStringNotContainsString('contents: write', $quality);
+        self::assertStringNotContainsString('code-standards-update-', $quality);
+        foreach (['actions/check/action.yml', 'workflows/code-standards-check.yml', 'OptionalAnalysis/OptionalAnalysisRunner.php'] as $file) {
+            $source = file_get_contents($github . '/' . $file);
+            self::assertStringContainsString('/bin/code-standards', $source, $file);
+            self::assertStringNotContainsString('/dist/code-standards', $source, $file);
         }
-    }
-
-    /** Keeps build execution separate from the narrowly scoped marketplace commit job. */
-    public function testCompiledRefreshNeverExecutesPullRequestCodeWithTheWriter(): void
-    {
-        $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-ci.yml');
-        self::assertStringNotContainsString('secrets.', $workflow);
-        $refresh = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-phar-refresh.yml');
-        self::assertStringContainsString('github.event.workflow_run.head_repository.full_name == github.repository', $refresh);
-        self::assertStringContainsString('ref: ${{ steps.pull-request.outputs.branch }}', $refresh);
-        self::assertStringContainsString('select(.state == "open"', $refresh);
-        self::assertStringContainsString('test "$(git rev-parse HEAD)" = "$SOURCE_SHA"', $refresh);
-        self::assertStringContainsString('run-id: ${{ github.event.workflow_run.id }}', $refresh);
-        self::assertStringContainsString('file_pattern: dist/code-standards', $refresh);
-        self::assertStringContainsString('uses: stefanzweifel/git-auto-commit-action@', $refresh);
-        self::assertStringNotContainsString('php ', $refresh);
-        self::assertStringNotContainsString('permission-workflows:', $refresh);
-        self::assertStringNotContainsString('--force', $refresh);
     }
 
     /** Keeps preparation behind the source/compiled check instead of publishing a stale base. */
     public function testVersionPreparationRequiresSuccessfulBaseQuality(): void
     {
         $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-changelog.yml');
+        self::assertStringContainsString("if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')", $workflow);
         self::assertStringContainsString('uses: ./.github/workflows/repository-ci.yml', $workflow);
+        self::assertStringContainsString('prepare-release: true', $workflow);
         self::assertStringContainsString("  version:\n    needs: quality\n", $workflow);
         self::assertStringContainsString('base-ref: ${{ github.sha }}', $workflow);
         self::assertStringContainsString('artifact-ids: ${{ needs.quality.outputs.artifact }}', $workflow);
-        self::assertStringContainsString('uses: php-fast-forward/changelog/.github/actions/version@v0', $workflow);
+        $receipt = strpos($workflow, 'name: code-standards-qualified-${{ github.sha }}-${{ steps.stage.outputs.digest }}');
+        $writer = strpos($workflow, 'uses: php-fast-forward/changelog/.github/actions/version@v0');
+        self::assertNotFalse($receipt);
+        self::assertNotFalse($writer);
+        self::assertLessThan($writer, $receipt);
         self::assertSame(3, substr_count($workflow, "generated-files: '[\"dist/code-standards\"]'"));
         self::assertStringContainsString('head-sha: ${{ needs.version.outputs.head-sha }}', $workflow);
         self::assertStringContainsString('base-sha: ${{ github.sha }}', $workflow);
         self::assertStringContainsString('uses: php-fast-forward/changelog/.github/workflows/changelog-pr-status.yml@v0', $workflow);
         self::assertStringContainsString('prepare-release: false', $workflow);
         self::assertStringContainsString('group: changelog-${{ github.repository }}-main', $workflow);
-        self::assertSame(5, substr_count($workflow, "if: steps.base.outputs.current == 'true'"));
+        self::assertStringContainsString('cancel-in-progress: false', $workflow);
+        self::assertSame(6, substr_count($workflow, "if: steps.base.outputs.current == 'true'"));
         self::assertStringContainsString('resolve-pull-requests: true', $workflow);
         self::assertStringNotContainsString('box compile', $workflow);
     }
@@ -157,117 +131,159 @@ final class WorkflowTest extends TestCase
     {
         $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-ci.yml');
         self::assertStringContainsString('artifact: ${{ steps.candidate.outputs.artifact-id }}', $workflow);
-        self::assertSame(2, substr_count($workflow, 'artifact-ids: ${{ needs.build.outputs.artifact }}'));
+        self::assertSame(1, substr_count($workflow, 'artifact-ids: ${{ needs.build.outputs.artifact }}'));
         self::assertSame(1, substr_count($workflow, 'name: code-standards-build-'));
     }
 
-    /** Exercises the actual classifier with Git changes, including dependency and binary updates. */
-    public function testRuntimeInputsRebuildButDocumentationAndOrdinaryTestsDoNot(): void
+    /** Each runtime must verify the checked-out bytes again before executing the consumer suite. */
+    public function testRuntimeRejectsChangedBytesBeforeRunningTheConsumerSuite(): void
     {
         $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-ci.yml');
-        self::assertSame(1, preg_match('~      - id: inputs\n.*?        run: \|\n(.*?)  build:\n~s', $workflow, $matches));
-        $script = preg_replace('/^          /m', '', $matches[1]);
-        $directory = sys_get_temp_dir() . '/standards-inputs-' . bin2hex(random_bytes(8));
-        mkdir($directory, 0700);
-        $environment = [
-            'GIT_DIR' => false,
-            'GIT_WORK_TREE' => false,
-            'GIT_INDEX_FILE' => false,
-            'GIT_CONFIG_NOSYSTEM' => '1',
-            'GIT_CONFIG_GLOBAL' => '/dev/null',
-            'GITHUB_OUTPUT' => $directory . '/output',
-            'RUNNER_TEMP' => $directory,
-        ];
-        $git = static function (array $arguments) use ($directory, $environment): string {
-            $process = new Process(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...$arguments], $directory, $environment);
-            $process->mustRun();
-
-            return trim($process->getOutput());
-        };
+        self::assertSame(1, preg_match('~name: Use the verified version head\n.*?        run: \|\n(.*?)(?=      - name: Qualify the same compiled bytes)~s', $workflow, $matches));
+        self::assertStringContainsString('DIGEST: ${{ needs.inputs.outputs.digest }}', $matches[0]);
+        $directory = sys_get_temp_dir() . '/standards-runtime-' . bin2hex(random_bytes(8));
+        mkdir($directory . '/dist', 0700, true);
         try {
-            $git(['init', '--quiet']);
-            $git(['commit', '--quiet', '--allow-empty', '-m', 'base']);
-            foreach (['docs/example.rst' => false, 'tests/UnitTest.php' => false, '.changelog/example.md' => false, 'composer.lock' => true, 'resources/template.txt' => true, 'dist/code-standards' => true, 'tests/Distribution/ArchiveTest.php' => true, 'unknown-input' => true] as $path => $expected) {
-                $base = $git(['rev-parse', 'HEAD']);
-                (new Filesystem())->dumpFile($directory . '/' . $path, 'fixture');
-                $git(['add', '--', $path]);
-                $git(['commit', '--quiet', '-m', 'change']);
-                file_put_contents($directory . '/output', '');
-                $process = new Process(['bash', '-e', '-o', 'pipefail', '-c', $script], $directory, $environment + ['BASE' => $base, 'HEAD' => $git(['rev-parse', 'HEAD']), 'EVENT' => 'pull_request']);
-                $process->mustRun();
-                self::assertSame('build=' . ($expected ? 'true' : 'false') . "\n", file_get_contents($directory . '/output'), $path);
-            }
-            $ancestor = $git(['rev-parse', 'HEAD']);
-            $git(['checkout', '--quiet', '-b', 'main-advanced']);
-            (new Filesystem())->dumpFile($directory . '/src/main-only.php', 'main change');
-            $git(['add', 'src/main-only.php']);
-            $git(['commit', '--quiet', '-m', 'main runtime update']);
-            $base = $git(['rev-parse', 'HEAD']);
-            $git(['checkout', '--quiet', '-b', 'docs-branch', $ancestor]);
-            file_put_contents($directory . '/docs/example.rst', 'documentation update');
-            $git(['add', 'docs/example.rst']);
-            $git(['commit', '--quiet', '-m', 'documentation']);
-            foreach (['pull_request' => false, 'push' => true] as $event => $expected) {
-                file_put_contents($directory . '/output', '');
-                $process = new Process(['bash', '-e', '-o', 'pipefail', '-c', $script], $directory, $environment + ['BASE' => $base, 'HEAD' => $git(['rev-parse', 'HEAD']), 'EVENT' => $event]);
-                $process->mustRun();
-                self::assertSame('build=' . ($expected ? 'true' : 'false') . "\n", file_get_contents($directory . '/output'), $event);
-            }
-            $base = $git(['rev-parse', 'HEAD']);
-            $git(['mv', 'resources/template.txt', 'docs/retired.md']);
-            $git(['commit', '--quiet', '-m', 'retire bundled resource']);
-            file_put_contents($directory . '/output', '');
-            $process = new Process(['bash', '-e', '-o', 'pipefail', '-c', $script], $directory, $environment + ['BASE' => $base, 'HEAD' => $git(['rev-parse', 'HEAD']), 'EVENT' => 'pull_request']);
+            $source = $directory . '/dist/code-standards';
+            file_put_contents($source, 'qualified');
+            $process = new Process(['bash', '-euo', 'pipefail', '-c', $matches[1]], $directory, [
+                'RUNNER_TEMP' => $directory, 'DIGEST' => hash_file('sha256', $source),
+            ], timeout: 10);
             $process->mustRun();
-            self::assertSame("build=true\n", file_get_contents($directory . '/output'), 'Moving a resource out of the runtime must rebuild.');
+            self::assertSame('qualified', file_get_contents($directory . '/phar/code-standards'));
+            file_put_contents($source, 'modified');
+            self::assertNotSame(0, $process->run());
         } finally {
             (new Filesystem())->remove($directory);
         }
     }
 
-    /** Executes the real selector without network; protected and owned version branches are never App targets. */
-    public function testRefreshSelectsOnlyOneOpenPullRequestAtTheQualifiedHead(): void
+    /** Only an explicit lifecycle call on main may request a build. */
+    public function testOnlyMainCanPrepareTheRelease(): void
     {
-        $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-phar-refresh.yml');
-        self::assertSame(1, preg_match('~name: Locate the still-open source pull request\n.*?        run: \|\n(.*?)(?=      - )~s', $workflow, $matches));
+        foreach (['push', 'workflow_dispatch'] as $event) {
+            $request = ['EVENT' => $event, 'GITHUB_REF' => 'refs/heads/main', 'PREPARE' => 'true'];
+            $this->assertSelection($request, "mode=prepare\n");
+            $this->assertSelection(['PREPARE' => 'false'] + $request, "mode=source\n");
+            $this->assertSelection(['GITHUB_REF' => 'refs/heads/feature'] + $request, null);
+        }
+        $this->assertSelection(['EVENT' => 'pull_request', 'GITHUB_REF' => 'refs/heads/main', 'PREPARE' => 'true'], null);
+    }
+
+    /** A release head must carry the qualified main binary, with only generated changes. */
+    public function testVersionHeadRequiresTheCurrentMainReceiptAndExactExecutable(): void
+    {
+        $directory = sys_get_temp_dir() . '/standards-inputs-' . bin2hex(random_bytes(8));
+        mkdir($directory, 0700);
+        $git = static function (string ...$arguments) use ($directory): string {
+            $process = new Process(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...$arguments], $directory, self::GIT_ENV);
+            $process->mustRun();
+
+            return trim($process->getOutput());
+        };
+        $commit = static function () use ($git): string {
+            $git('add', '-A');
+            $git('commit', '--quiet', '-m', 'fixture');
+
+            return $git('rev-parse', 'HEAD');
+        };
+        $filesystem = new Filesystem();
+        $phar = $directory . '/dist/code-standards';
+        try {
+            $git('init', '--quiet');
+            $filesystem->dumpFile($phar, 'previous');
+            $filesystem->dumpFile($directory . '/.changelog/change.md', 'fragment');
+            $ancestor = $commit();
+            $filesystem->dumpFile($directory . '/src/change.php', '<?php');
+            $filesystem->dumpFile($directory . '/composer.lock', '{}');
+            $base = $commit();
+            $source = ['BASE' => $ancestor, 'HEAD' => $base, 'GITHUB_HEAD_REF' => 'feature'];
+            $this->assertSelection($source, "mode=source\n", $directory);
+            $this->assertSelection(['HEAD_REPO' => 'fork/repo'] + $source, "mode=source\n", $directory);
+
+            $filesystem->dumpFile($phar, "#!/bin/sh\ntouch executed\n");
+            chmod($phar, 0755);
+            unlink($directory . '/.changelog/change.md');
+            $filesystem->dumpFile($directory . '/CHANGELOG.md', 'release');
+            $head = $commit();
+            $digest = hash_file('sha256', $phar);
+            $name = "code-standards-qualified-$base-$digest";
+            $run = ['id' => 42, 'head_sha' => $base, 'head_branch' => 'main', 'repository_id' => 7, 'head_repository_id' => 7];
+            $receipt = ['name' => $name, 'expired' => false, 'workflow_run' => $run];
+            $origin = ['event' => 'push', 'path' => '.github/workflows/repository-changelog.yml'] + $run;
+            $version = [
+                'BASE' => $base, 'HEAD' => $head, 'GITHUB_HEAD_REF' => 'changelog/version-phar',
+                'MOCK_MAIN' => $base, 'MOCK_NAME' => $name,
+                'MOCK_ARTIFACTS' => json_encode(['artifacts' => [$receipt]], JSON_THROW_ON_ERROR),
+                'MOCK_RUN' => json_encode($origin, JSON_THROW_ON_ERROR),
+            ];
+            $this->assertSelection($version, "digest=$digest\nmode=version\n", $directory);
+            foreach ([
+                'GITHUB_HEAD_REF' => 'feature', 'GITHUB_BASE_REF' => 'other', 'HEAD_REPO' => 'fork/repo',
+                'MOCK_MAIN' => $ancestor, 'MOCK_ARTIFACTS' => '{"artifacts":[]}',
+            ] as $field => $value) {
+                $this->assertSelection([$field => $value] + $version, null, $directory);
+            }
+            foreach ([['expired' => true], ['name' => 'other'], ['workflow_run' => ['head_repository_id' => 8] + $run]] as $change) {
+                $artifacts = json_encode(['artifacts' => [$change + $receipt]], JSON_THROW_ON_ERROR);
+                $this->assertSelection(['MOCK_ARTIFACTS' => $artifacts] + $version, null, $directory);
+            }
+            foreach (['event' => 'pull_request', 'path' => 'other.yml', 'head_sha' => $ancestor, 'head_branch' => 'other'] as $field => $value) {
+                $this->assertSelection(['MOCK_RUN' => json_encode([$field => $value] + $origin, JSON_THROW_ON_ERROR)] + $version, null, $directory);
+            }
+
+            chmod($phar, 0644);
+            $this->assertSelection($version, null, $directory);
+            chmod($phar, 0755);
+            rename($phar, $directory . '/target');
+            $this->assertSelection($version, null, $directory);
+            symlink('../target', $phar);
+            $this->assertSelection($version, null, $directory);
+            unlink($phar);
+            rename($directory . '/target', $phar);
+            file_put_contents($phar, 'different bytes');
+            $this->assertSelection($version, null, $directory);
+            $git('restore', '--', 'dist/code-standards');
+            $filesystem->dumpFile($directory . '/.changelog/other.md', 'extra');
+            $this->assertSelection(['HEAD' => $commit()] + $version, null, $directory);
+            unlink($directory . '/.changelog/other.md');
+            $filesystem->dumpFile($directory . '/src/other.php', '<?php');
+            $this->assertSelection(['HEAD' => $commit()] + $version, null, $directory);
+            self::assertFileDoesNotExist($directory . '/executed');
+        } finally {
+            $filesystem->remove($directory);
+        }
+    }
+
+    /** @param array<string, string> $environment Synthetic PR and GitHub API responses for the actual selector. */
+    private function assertSelection(array $environment, ?string $expected, ?string $directory = null): void
+    {
+        $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-ci.yml');
+        self::assertSame(1, preg_match('~      - id: inputs\n.*?        run: \|\n(.*?)  build:\n~s', $workflow, $matches));
         $script = <<<'BASH'
 gh() {
     case "$2" in
-        repos/fixture/standards/commits/*/pulls) printf '%s\n' "$MOCK_PRS" ;;
-        repos/fixture/standards/branches/*) printf '%s\n' "$MOCK_PROTECTED" ;;
+        repos/fixture/repo/git/ref/heads/main) printf '%s\n' "$MOCK_MAIN" ;;
+        "repos/fixture/repo/actions/artifacts?name=$MOCK_NAME") printf '%s\n' "$MOCK_ARTIFACTS" ;;
+        repos/fixture/repo/actions/runs/42) printf '%s\n' "$MOCK_RUN" ;;
         *) return 71 ;;
     esac
 }
 BASH;
         $script .= "\n" . preg_replace('/^          /m', '', $matches[1]);
-        $pullRequest = ['state' => 'open', 'base' => ['ref' => 'main'], 'head' => ['sha' => str_repeat('a', 40), 'ref' => 'dependabot/composer/runtime', 'repo' => ['full_name' => 'fixture/standards']]];
-        $closed = $pullRequest;
-        $closed['state'] = 'closed';
-        $advanced = $pullRequest;
-        $advanced['head']['sha'] = str_repeat('b', 40);
-        $fork = $pullRequest;
-        $fork['head']['repo']['full_name'] = 'fork/standards';
-        $otherBase = $pullRequest;
-        $otherBase['base']['ref'] = 'other-line';
-        $main = $pullRequest;
-        $main['head']['ref'] = 'main';
-        $managed = $pullRequest;
-        $managed['head']['ref'] = 'changelog/version-phar';
-        $output = tempnam(sys_get_temp_dir(), 'standards-refresh-');
+        $output = tempnam(sys_get_temp_dir(), 'standards-mode-');
         try {
-            foreach (['valid' => [$pullRequest], 'closed' => [$closed], 'advanced' => [$advanced], 'fork' => [$fork], 'other-base' => [$otherBase], 'main' => [$main], 'managed' => [$managed], 'protected' => [$pullRequest], 'missing' => [], 'ambiguous' => [$pullRequest, $pullRequest]] as $case => $fixture) {
-                file_put_contents($output, '');
-                $process = new Process(['bash', '-e', '-o', 'pipefail', '-c', $script], env: [
-                    'SOURCE_SHA' => $pullRequest['head']['sha'],
-                    'SOURCE_BRANCH' => $fixture[0]['head']['ref'] ?? $pullRequest['head']['ref'],
-                    'GH_REPO' => $pullRequest['head']['repo']['full_name'],
-                    'GITHUB_OUTPUT' => $output,
-                    'MOCK_PRS' => json_encode($fixture, JSON_THROW_ON_ERROR),
-                    'MOCK_PROTECTED' => 'protected' === $case ? 'true' : 'false',
-                ]);
-                self::assertSame('protected' === $case ? 1 : 0, $process->run(), $process->getErrorOutput());
-                self::assertSame('valid' === $case ? 'branch=' . $pullRequest['head']['ref'] . "\n" : '', file_get_contents($output), $case);
+            $process = new Process(['bash', '-euo', 'pipefail', '-c', $script], $directory, $environment + self::GIT_ENV + [
+                'GITHUB_OUTPUT' => $output, 'GITHUB_REPOSITORY' => 'fixture/repo', 'GITHUB_BASE_REF' => 'main',
+                'EVENT' => 'pull_request', 'PREPARE' => 'false', 'HEAD_REPO' => 'fixture/repo', 'GH_TOKEN' => 'fixture',
+            ], timeout: 10);
+            $status = $process->run();
+            if (null === $expected) {
+                self::assertNotSame(0, $status, json_encode($environment, JSON_THROW_ON_ERROR));
+            } else {
+                self::assertSame(0, $status, $process->getErrorOutput());
             }
+            self::assertSame($expected ?? '', file_get_contents($output));
         } finally {
             unlink($output);
         }

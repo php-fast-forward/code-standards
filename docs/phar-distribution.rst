@@ -4,7 +4,9 @@ Compiled distribution
 Consumers install Code Standards through Composer and execute
 ``vendor/bin/code-standards``. The package points directly at the ready
 ``dist/code-standards`` PHAR; no consumer build or installer hook runs.
-Contributors use the separate ``bin/code-standards`` source entrypoint.
+Even on ``dev-main``, Composer runs the last committed executable. It can lag
+behind source until the version PR merges. Contributors run current source
+through ``php bin/code-standards`` after installing development dependencies.
 
 CI build
 --------
@@ -13,24 +15,13 @@ CI installs the official Box 4.7.1 PHAR through ``setup-php``. Box is not a
 Composer dependency of this project or its consumers. Developers do not need to
 install it or commit a rebuilt executable manually.
 
-Quality compiles once with PHP 8.3 when a PR changes runtime or build inputs,
-including the Composer manifests/lock, source, configuration, resources, stub,
-compiled executable or distribution tests. Unknown paths also request a build.
-Documentation, ordinary tests, changelog fragments and unrelated workflow-only
-changes keep the existing executable. An unavailable comparison base requests
-a build. Dependabot updates therefore rebuild when they change the locked
-runtime; unchanged compiled bytes do not create an autocommit.
-PR input selection compares against the merge base, so unrelated changes on
-main do not turn an older documentation branch into a runtime change.
+On a push or manual dispatch to ``main``, Changelog calls Quality with
+``prepare-release`` enabled. Before opening or updating the version PR,
+Quality builds once with PHP 8.3 and tests the same artifact on PHP 8.3,
+8.4 and 8.5. A direct Quality dispatch runs only source and Twig checks.
 
-The same built artifact is tested on PHP 8.3, 8.4 and 8.5. There are no three
-independent compiler runs. Source checks continue on all three PHP versions.
-Artifact consumers use the successful producer's artifact ID; retrying only
-failed jobs still downloads that build instead of a nonexistent newer attempt.
-
-Main always qualifies its final merged tree before version preparation. Its
-successful Quality call exports the qualified artifact ID. A separate job checks
-out that exact source SHA, stages the artifact as data and calls Changelog's
+Quality exports the qualified artifact ID. A separate job checks out the
+same ``main`` SHA, stages the artifact as data and calls Changelog's
 existing Version Action with the same immutable ``base-ref``. The native writer
 includes the selected executable, history and fragment removals in one signed
 commit and version PR. An advanced main is refused; a different unqualified
@@ -97,61 +88,37 @@ Those rules must match the bundled engine APIs. Composer's development install
 loads project ``autoload`` and ``autoload-dev`` mappings; ``--no-dev`` intentionally
 omits development mappings/packages. See :doc:`api/configuration`.
 
-Validation and automatic refresh
---------------------------------
+Pull request checks
+-------------------
 
-Source checks and artifact qualification run on PHP 8.3, 8.4 and 8.5. Box validates its configuration and checks
-the generated PHAR signature. PHPUnit exercises disposable Composer local,
-global and source installs, exact resource preservation, native check/fix,
-Rector and magic-number commands, consumer rule loading, CWD and cache cleanup.
-These functional tests live in ``tests/Distribution`` and ``tests/Fixtures``;
-they are not a second compiler or installer.
+PR checks never build the PHAR or push an automatic update. Every PR runs
+source and Twig checks on PHP 8.3, 8.4 and 8.5. The final ``compiled`` job
+requires the source matrix to pass and rejects unexpected failures or skips.
 
-Before parsing or executing the committed executable, CI compares every byte to
-the fresh build with ``cmp``. A modified stub or forged embedded metadata cannot
-authorize execution. Comparison read errors fail; differing bytes require a
-refresh. Fixed timestamps and sorted entries make repeat builds reproducible in
-the qualified CI environment, not every arbitrary toolchain.
+* Ordinary PRs must leave ``dist/`` unchanged. They skip PHAR runtime tests.
+* The managed ``changelog/version-phar`` PR must use the current ``main``
+  commit as its base. CI checks the committed executable's mode and digest
+  against the qualified build evidence for that exact base SHA. If the base
+  advances or the evidence expires, prepare the version again on ``main``.
+  CI runs the consumer suite on the verified PR executable on all three PHP
+  versions. A new head requires a new check.
 
-Only after every source check and runtime qualification succeeds does CI retain
-an update artifact for a stale PR. Its compiled check fails until the refresh
-commit passes its own checks. The trusted ``workflow_run`` callback
-copies those bytes with the marketplace autocommit Action; it executes neither
-the PHAR nor checkout PHP with its writer token. It checks that the same-repository
-PR remains open at the source head before checkout and immediately before the
-commit. Closed, deleted or advanced branches are not deliberately recreated or
-overwritten; a normal push rejects a concurrent non-fast-forward advance. This
-is not a compare-and-swap guarantee against a concurrent branch rewind.
+The PHPUnit consumer suite exercises disposable local, global and source
+installs, resource preservation, check/fix, Rector, magic numbers, consumer
+rules, working directory and cache cleanup.
 
-The existing App token triggers checks on the refresh commit. This route selects
-unprotected source PR branches targeting main, and excludes main, forks and
-native version branches. Only the native version writer changes its owned
-transaction. A fork contributor can copy the
-qualified artifact into their branch. Installing a development branch gives the
-current executable after that branch's refresh and checks finish; an arbitrary
-older commit or unvalidated branch cannot contain a later build automatically.
-If a merge produces stale committed bytes, main's qualified candidate goes into
-the atomic version PR instead of requiring a separate binary repair PR. Until
-that PR is merged, the main branch still contains its previous executable.
-
-Changelog publication verifies the owned transaction and exact approved/merged
-trees. The version job explicitly invokes native feedback for the returned PR
-number and head SHA, independently of automatic event delivery. Merge only
-reviewed version PRs whose current-head checks pass. PRs created with
-``GITHUB_TOKEN`` can generate
-``opened``, ``synchronize`` and ``reopened`` runs requiring approval; do not
-assume those runs execute automatically. Native feedback validates ownership
-and generated files; it does not replace code review or the project's Quality
-checks. Main's explicit Quality dependency qualifies the immutable source base
-independently of that approval-dependent delivery.
+Changelog feedback verifies ownership and generated files for the returned
+PR number and head SHA. Runs triggered by ``GITHUB_TOKEN`` may need approval.
+Review the changes, approve pending checks and verify the final head's
+Quality results and required reviews before merging.
 
 Publication
 -----------
 
-The PHAR is committed before the existing Changelog version-PR/tag lifecycle.
-Packagist's standard GitHub archive therefore includes the ready executable.
-A release asset alone would not replace that archive. No release or tag is
-created by the build/refresh jobs, and a merge does not prove Packagist publication.
+Changelog verifies the approved and merged trees before publication. The
+version commit includes the PHAR, so Packagist's GitHub archive contains the
+ready executable. The build creates no tag or release. Confirm publication
+separately on Packagist.
 
 ``.gitattributes`` preserves the PHAR, Composer manifests, license and entire
 ``resources/`` tree, including skills and templates. Source and contributor
