@@ -12,10 +12,13 @@ on:
 permissions: {}
 jobs:
   quality:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     uses: ./.github/workflows/repository-ci.yml
+    with:
+      prepare-release: true
     permissions:
       contents: read
+      actions: read
   changelog:
     if: github.event_name == 'pull_request' || github.event_name == 'pull_request_target'
     permissions:
@@ -40,9 +43,6 @@ jobs:
       publish-app-private-key: ${{ secrets.RELEASE_CHANNEL_APP_PRIVATE_KEY }}
   version:
     needs: quality
-    if: >-
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -90,11 +90,22 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/phar
       - name: Stage the qualified executable as data
+        id: stage
         if: steps.base.outputs.current == 'true'
         run: |
           test -f dist/code-standards && test ! -L dist && test ! -L dist/code-standards
           test -f "$RUNNER_TEMP/phar/code-standards" && test ! -L "$RUNNER_TEMP/phar/code-standards"
           install -m 755 "$RUNNER_TEMP/phar/code-standards" dist/code-standards
+          sha256sum dist/code-standards > "$RUNNER_TEMP/qualified.sha256"
+          echo "digest=$(cut -d ' ' -f1 "$RUNNER_TEMP/qualified.sha256")" >> "$GITHUB_OUTPUT"
+      - name: Record the qualified digest before opening the version PR
+        if: steps.base.outputs.current == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: code-standards-qualified-${{ github.sha }}-${{ steps.stage.outputs.digest }}
+          path: ${{ runner.temp }}/qualified.sha256
+          if-no-files-found: error
+          overwrite: true
       - name: Prepare the version with the qualified executable
         if: steps.base.outputs.current == 'true'
         id: version

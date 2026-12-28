@@ -95,9 +95,10 @@ final class WorkflowContextTest extends TestCase
     {
         $script = $this->guard('repository-ci.yml', 'Require successful source and artifact qualification');
         $source = ['INPUTS' => 'success', 'TESTS' => 'success'];
-        $built = $source + ['REQUESTED' => 'true', 'BUILD' => 'success', 'RUNTIME' => 'success', 'ARTIFACT' => '42', 'STALE' => 'false'];
-        $docs = $source + ['REQUESTED' => 'false', 'BUILD' => 'skipped', 'RUNTIME' => 'skipped', 'ARTIFACT' => '', 'STALE' => ''];
-        foreach ([$built, $docs] as $valid) {
+        $built = $source + ['MODE' => 'prepare', 'BUILD' => 'success', 'RUNTIME' => 'success', 'ARTIFACT' => '42'];
+        $version = $source + ['MODE' => 'version', 'BUILD' => 'skipped', 'RUNTIME' => 'success', 'DIGEST' => str_repeat('a', 64)];
+        $ordinary = $source + ['MODE' => 'source', 'BUILD' => 'skipped', 'RUNTIME' => 'skipped'];
+        foreach ([$built, $version, $ordinary] as $valid) {
             self::assertSame(0, $this->guardExitCode($script, $valid));
             foreach (['INPUTS', 'TESTS', 'BUILD', 'RUNTIME'] as $job) {
                 foreach (['failure', 'skipped', 'cancelled', 'success', ''] as $result) {
@@ -107,9 +108,10 @@ final class WorkflowContextTest extends TestCase
                 }
             }
         }
-        self::assertSame(0, $this->guardExitCode($script, ['STALE' => 'true'] + $built));
-        foreach (['REQUESTED', 'ARTIFACT', 'STALE'] as $output) {
-            self::assertNotSame(0, $this->guardExitCode($script, [$output => ''] + $built), $output);
+        foreach (['', '0', 'invalid'] as $value) {
+            self::assertNotSame(0, $this->guardExitCode($script, ['ARTIFACT' => $value] + $built));
+            self::assertNotSame(0, $this->guardExitCode($script, ['DIGEST' => $value] + $version));
+            self::assertNotSame(0, $this->guardExitCode($script, ['MODE' => $value] + $ordinary));
         }
     }
 

@@ -4,4 +4,4 @@ type: patch
 issue: 142
 ---
 
-Require executable parity and successful quality checks on the current version PR, including changelog-only updates.
+Build the executable once on main before preparing a version PR. Verify the final PR's source, executable and consumer tests without compiling on contributor branches.

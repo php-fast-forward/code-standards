@@ -54,6 +54,10 @@ Run `composer standards:check`; apply formatting explicitly with
 `composer global require fast-forward/code-standards`, then the binary in
 `composer global config bin-dir --absolute`.
 
+Composer runs the last committed PHAR even on `dev-main`. It can lag behind
+the source until the version PR merges. To test current source, use
+`php bin/code-standards` in a checkout with contributor dependencies installed.
+
 The GitHub `v0` workflow channel and the Composer package are separate
 publications. See the [PHAR distribution contract](docs/phar-distribution.rst)
 for the committed binary and CI build contract. A merge does not itself publish a Composer release.

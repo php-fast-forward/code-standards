@@ -25,7 +25,11 @@ Following Changelog's separation:
 | ``resources/skills/fast-forward-code-standards``      | Canonical portable consumer skill                                                          |
 +-------------------------------------------------------+--------------------------------------------------------------------------------------------+
 
-The project's own consumer call is declared in ``repository-pr-standards.yml`` with only the native ``pull_request`` trigger. Its ``reusable-check`` job retains the same inputs and nested job IDs; the top-level workflow is named ``Repository: PR Standards``. ``Repository: Quality`` retains its PHP matrix and project checks on PRs, main pushes and manual dispatch. This separates the PR-only execution surface from events that can write default-branch caches without changing required-check settings.
+``Repository: PR Standards`` calls the consumer workflow on ``pull_request``.
+``Repository: Quality`` checks source and Twig on PHP 8.3, 8.4 and 8.5.
+Direct Quality dispatches stop there. Only ``Repository: Changelog`` on
+``main`` requests a build before preparing a version PR.
+See :doc:`phar-distribution` for artifact verification.
 
 The reusable runs only on ``pull_request``, on ``ubuntu-latest`` by default,
 with ``contents: read``. Compare the selected workflow revision with the
@@ -132,9 +136,7 @@ workflow API declares ``publish-app-client-id``, ``publish-environment`` and
 The public Client ID is a non-empty literal, so an absent repository variable
 cannot silently select the job-token fallback. Only publication receives that
 App selection and ``release-channels`` environment within the Changelog lifecycle.
-The separate compiled-executable refresh also uses this existing App, scoped to
-one binary commit through the marketplace action; see :doc:`phar-distribution`. The caller explicitly
-forwards ``secrets.RELEASE_CHANNEL_APP_PRIVATE_KEY`` under the logical
+The caller explicitly forwards ``secrets.RELEASE_CHANNEL_APP_PRIVATE_KEY`` under the logical
 ``publish-app-private-key`` workflow-call name. The nested publication job declares
 ``RELEASE_CHANNEL_APP_PRIVATE_KEY`` so its environment supplies that same-named
 secret. Authentication preserves an explicit logical key so incomplete App credentials
@@ -149,15 +151,12 @@ App is not required to be that PR's author. No global App credential input or
 Repository protections
 ~~~~~~~~~~~~~~~~~~~~~~
 
-The default branch requires up-to-date checks from GitHub Actions. Verify
-input selection, the source and runtime matrices, build, the final
-``compiled`` result, both PR Standards jobs and ``Fast Forward Changelog``.
-An ordinary documentation PR may skip build and runtime. For a version PR
-verify the actual build, consumer checks and executable on its final head
-as described in :doc:`phar-distribution`. A pending approval or a successful
-main build does not qualify that head. The organization administrator
-exception remains in the main ruleset. Follow the same review and check
-requirements even when GitHub offers a bypass.
+The default branch requires up-to-date checks. Verify the source matrix,
+``compiled``, both PR Standards jobs and ``Fast Forward Changelog`` on the
+current PR head. Version PRs also require the artifact checks and runtime
+matrix in :doc:`phar-distribution`. A pending approval or a successful
+``main`` build cannot qualify that head. Follow the same review and check
+requirements even when GitHub offers the organization administrator bypass.
 
 The release channel job requests an App token for this repository in the
 ``release-channels`` environment. The publication App (5513989) has an
