@@ -345,14 +345,14 @@ BASH;
             self::assertStringNotContainsString('secrets.', $workflow);
             self::assertStringNotContainsString('contents: write', $workflow);
             self::assertStringContainsString('[[ -n "$STANDARDS_REPOSITORY" && "$STANDARDS_HEAD_REPOSITORY" == "$STANDARDS_REPOSITORY" ]] || exit 1', $workflow);
-            self::assertStringContainsString("&& inputs.runs-on || '[\"ubuntu-latest\"]')", $workflow);
             self::assertStringNotContainsString('runner-group:', $workflow);
             self::assertStringContainsString('[[ "$STANDARDS_RUNNER_OS" == Linux ]] || exit 1', $workflow);
             self::assertStringContainsString("id: runtime\n        shell: bash", $workflow);
-            self::assertStringContainsString(
-                'code-standards-check.yml' === $file ? "inputs.config == ''" : '!inputs.rector',
-                $workflow,
-            );
+            $guard = 'code-standards-check.yml' === $file ? "inputs.config == ''" : '!inputs.rector';
+            $selector = <<<'YAML'
+                runs-on: ${{ fromJSON(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && %s && inputs.runs-on || '["ubuntu-latest"]') }}
+                YAML;
+            self::assertStringContainsString(sprintf($selector, $guard), $workflow);
         }
     }
 }
