@@ -90,7 +90,7 @@ function syntaxReport(Config $config, array $files): Report
 
 // Fixed test-worker arguments: preinstalled autoloader, owned fixture, native config, mode and selected paths.
 try {
-    if ($argc < 6 || !in_array($argv[4], ['check', 'fix'], true) || !is_file($argv[1])) {
+    if ($argc < 6 || !in_array($argv[4], ['check', 'fix', 'resolve'], true) || !is_file($argv[1])) {
         throw new InvalidArgumentException('Twig evaluation worker requires its provisioned runtime and owned fixture arguments.');
     }
     require $argv[1];
@@ -99,7 +99,19 @@ try {
         throw new InvalidArgumentException('Cannot enter the owned Twig fixture directory.');
     }
 
-    $config = (new ConfigResolver($directory))->resolveConfig([], $argv[3], true);
+    $resolver = new ConfigResolver($directory);
+    if ('resolve' === $argv[4]) {
+        // Observe CLI path replacement inside the isolated Twig runtime.
+        $config = $resolver->resolveConfig(array_slice($argv, 5), $argv[3], true);
+        echo json_encode([
+            'files' => count(iterator_to_array($config->getFinder())),
+            'cacheManager' => $config->getCacheManager(),
+            'cacheFile' => $config->getCacheFile(),
+        ], JSON_THROW_ON_ERROR);
+        exit(0);
+    }
+
+    $config = $resolver->resolveConfig([], $argv[3], true);
     $files = selectedFiles($config, array_slice($argv, 5), $directory);
     $report = syntaxReport($config, $files);
     if (0 === $report->getTotalErrors()) {

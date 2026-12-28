@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FastForward\CodeStandards\Tests\Refactoring;
+namespace FastForward\CodeStandards\Tests\Unit;
 
 use FastForward\CodeStandards\Process\ProcessResult;
 use FastForward\CodeStandards\Refactoring\RectorJsonReportParser;
