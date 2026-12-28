@@ -85,12 +85,12 @@ review the manifest diff and maintain a stale lock separately when necessary.
 Normalization and dependency boundary
 -------------------------------------
 
-This integration uses ``ergebnis/json-normalizer`` 4.11.0, the library used by
-the verified ``ergebnis/composer-normalize`` 2.54.0 release. ``composer/composer``
-2.10.3 supplies the local schema and public ``Locker::getContentHash()`` API.
-The installed schema has the same property definitions/order as that release's
-schema. Library dependencies are normal runtime requirements; no Composer plugin
-is added or enabled, and ``config.allow-plugins`` is unchanged.
+The compiled tool bundles ``ergebnis/json-normalizer`` and ``composer/composer``.
+Composer supplies the local schema and public ``Locker::getContentHash()`` API.
+The original comparison used JSON Normalizer 4.11.0, Composer 2.10.3 and
+``ergebnis/composer-normalize`` 2.54.0. For current build constraints and
+resolved versions, inspect ``require-dev`` in the selected release's
+``composer.json`` and its ``composer.lock``. No plugin is added or enabled.
 
 This is a conservative metadata profile, rather than the plugin's complete CLI.
 It retains every original dependency constraint string in ``require``,
@@ -138,18 +138,18 @@ and does not support concurrent edits to the same metadata.
 Dependency cost and alternatives
 --------------------------------
 
-The verified graph adds eight packages for ``ergebnis/json-normalizer`` and
+The original integration added eight packages for ``ergebnis/json-normalizer`` and
 its Composer constraint-parser support. This is the official standalone
 normalization library: the plugin itself is not a runtime dependency.
 Using it avoids copying its schema traversal, priority exclusions and native
 formatting implementation into this project.
 
-Another fifteen new packages come from ``composer/composer``. They support the
+Another fifteen packages came from ``composer/composer``. They support the
 official schema and ``Locker::getContentHash()`` API; they are not all needed
 by the in-memory normalizer. This is an intentional cost of preserving native
 lock-freshness validation without maintaining a second hash algorithm. Existing
-``psr/log`` and ``symfony/filesystem`` also become runtime dependencies, retaining
-their locked versions. No existing package version is updated in this change.
+``psr/log`` and ``symfony/filesystem`` also became runtime dependencies, retaining
+their locked versions at that time.
 
 The smaller alternative is the standalone normalizer plus ``composer/semver``
 and a copied official schema. It would still need a separate lock-hash
@@ -168,13 +168,7 @@ These files load with the tool autoloader even when normalization is not chosen;
 this integration does not claim a security or namespace sandbox. These packages
 belong to the build graph, independently of the consumer Composer solver.
 
-The direct constraints use caret ranges (``^4.11.0`` normalizer,
-``^2.10.3`` Composer, ``^1.7.0`` JSON and ``^3.9.1`` printer), allowing compatible
-minor/patch updates up to the next major. The lock records the exact verified
-versions used to build the ready artifact. Contributors resolve these ranges. The minimum
-versions and current locked graph are tested; this does not claim execution of
-unreleased versions admitted by those ranges.
-Schema content/order therefore belongs to the installed Composer package.
+Schema content and order belong to the bundled Composer package.
 There is no runtime schema updater, remote-schema fallback, download or global
 installation. Dependency updates require reviewing the schema, autoload files,
 significant-order fixtures, constraint preservation and lock-hash behavior again.

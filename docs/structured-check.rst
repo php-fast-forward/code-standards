@@ -5,8 +5,8 @@ Structured check output
 ``--format=text`` retains human output and existing exit behavior. ``fix`` does not
 accept this option. Formatting and semantic refactoring remain separate operations.
 
-``--format=json-pretty`` selects the same report with indentation. The canonical
-`result presentation guide <process-contracts.rst#structured-check-presentation>`__
+``--format=json-pretty`` selects the same report with indentation.
+“Structured check presentation” in the `process contracts <process-contracts.rst>`__
 defines both JSON representations, color behavior and encoding failures.
 
 .. code-block:: console

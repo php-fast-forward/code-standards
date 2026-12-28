@@ -18,7 +18,7 @@ Following Changelog's separation:
 +-------------------------------------------------------+--------------------------------------------------------------------------------------------+
 | ``.github/workflows/repository-changelog.yml``        | Chosen Changelog lifecycle for this project's approved 0.x releases                        |
 +-------------------------------------------------------+--------------------------------------------------------------------------------------------+
-| ``.github/workflows/repository-release-channels.yml`` | Published/edited stable release candidate; branch-mode blockers pending |
+| ``.github/workflows/repository-release-channels.yml`` | Select stable releases for major branch and latest tag updates                             |
 +-------------------------------------------------------+--------------------------------------------------------------------------------------------+
 | ``resources/workflows/code-standards.yml``            | Copyable consumer wrapper; never executed here                                             |
 +-------------------------------------------------------+--------------------------------------------------------------------------------------------+
@@ -28,9 +28,17 @@ Following Changelog's separation:
 The project's own consumer call is declared in ``repository-pr-standards.yml`` with only the native ``pull_request`` trigger. Its ``reusable-check`` job retains the same inputs and nested job IDs; the top-level workflow is named ``Repository: PR Standards``. ``Repository: Quality`` retains its PHP matrix and project checks on PRs, main pushes and manual dispatch. This separates the PR-only execution surface from events that can write default-branch caches without changing required-check settings.
 
 The reusable runs only on ``pull_request``, on ``ubuntu-latest`` by default,
-with ``contents: read``. The optional ``runs-on`` string accepts a JSON runner
-selector, such as ``["self-hosted","Linux"]`` or ``{"group":"Default"}``,
-and is decoded with ``fromJSON``. The selected runner must use Linux.
+with ``contents: read``. Compare the selected workflow revision with the
+``runs-on`` JSON you intend to pass.
+
+* Published v0.11.1 (commit ``49f8e86ec5214510c010fb601a5c585d7c806751``)
+  accepts an array containing ``self-hosted`` and ``Linux``. It falls back to
+  hosted Ubuntu for a group object.
+* The development workflow also accepts runner groups such as
+  ``{"group":"Default"}`` through the same input. Use a reviewed revision
+  containing that change before selecting a group.
+
+The selected runner must use Linux.
 Only same-repository PR jobs that do not execute consumer configuration honor
 this custom selection. Forks, non-PR events,
 check jobs with non-empty ``config`` and analysis jobs with Rector enabled use
@@ -208,7 +216,13 @@ Trusted private consumer example (existing repository variable, no secret):
        with:
          runs-on: ${{ vars.CI_LINUX_RUNNER || '["ubuntu-latest"]' }}
 
-Use this input only after the selected published channel includes it. For example, ``CI_LINUX_RUNNER`` can contain ``["self-hosted","Linux","X64","local-ci"]``. Existing callers retain hosted defaults. A non-empty ECS config or enabled Rector forces its job back to hosted Ubuntu. Confirm the runner is already authorized for the private consumer and provides Bash, jq, Git and PHP >=8.3, with the Node 24-compatible runner required by these Actions. Optional Magic Numbers also requires DOM, POSIX process-group functions and executable /usr/bin/setsid. Foreign PRs never use the custom selection; billing or availability of the hosted fallback remains the consumer account responsibility.
+For example, ``CI_LINUX_RUNNER`` can contain
+``["self-hosted","Linux","X64","local-ci"]``. Confirm the selected runner is
+authorized for the private consumer and provides Bash, jq, Git and PHP >=8.3,
+with the Node 24-compatible runner required by these Actions. Optional Magic
+Numbers also requires DOM, POSIX process-group functions and executable
+``/usr/bin/setsid``. The consumer account remains responsible for availability
+and billing of the hosted fallback.
 
 Composer metadata gate
 ----------------------

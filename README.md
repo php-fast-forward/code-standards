@@ -23,14 +23,21 @@ type analysis, application tests and coverage belong to their respective tools.
 
 ## 📦 Installation and requirements
 
-Install the published development tool in your Git project:
+Start at the root of a Git checkout with Composer, PHP ^8.3 and the extensions
+listed in [composer.json](composer.json), including Phar and zlib. The optional
+magic-number XML report also needs DOM.
 
 ```sh
 composer require --dev fast-forward/code-standards
+composer show fast-forward/code-standards
 vendor/bin/code-standards check --all
 ```
 
-The compiled executable is installed directly through Composer's binary proxy.
+Composer installs a ready executable from 0.11.0 onward. The first check needs
+no configuration. Exit 0 means the tracked, eligible files passed or the selection
+was empty. If a new file was missed, check its tracking and ignore rules.
+For diagnostics and a separate, explicit fix, see the [quickstart](docs/getting-started/quickstart.rst).
+
 Optional scripts keep checks convenient without building the tool in consumers:
 
 ```json
@@ -52,8 +59,7 @@ publications. See the [PHAR distribution contract](docs/phar-distribution.rst)
 for the committed binary and CI build contract. A merge does not itself publish a Composer release.
 Copyable workflow callers live in [resources/workflows](resources/workflows/README.md).
 
-Requires PHP ^8.3, Git and the PHP extensions declared in `composer.json`,
-including Phar and zlib. Bundled libraries do not enter the consumer's dependency
+Bundled libraries do not enter the consumer's dependency
 graph. Executable configurations may load consumer classes; this is no namespace sandbox.
 Syntax uses the executing PHP binary. No PHP migration rules are enabled.
 Workflow guards and their contributor tests additionally require Bash and jq.
@@ -75,15 +81,12 @@ agent or installs another tool automatically.
 See the [optional skill installation and lifecycle guide](resources/skills/fast-forward-code-standards/references/installation.md)
 for project discovery, trust and update ownership.
 
-For a reviewed source checkout:
+For a reviewed source checkout, run the source entry point after installing
+the contributor dependencies in the [installation guide](docs/getting-started/installation.rst).
 
 ```sh
-composer install --no-plugins --no-scripts
-php bin/code-standards help
+php bin/code-standards help check
 php bin/code-standards check --all
-php bin/code-standards check --base=BASE_COMMIT_SHA --head=HEAD_COMMIT_SHA
-php bin/code-standards fix --all
-composer test
 ```
 
 ## 🛠️ Usage
@@ -102,7 +105,7 @@ bytes. Different checkouts cannot invalidate each other's cache, and a changed
 owned rule cannot reuse an earlier passing result. The compiled executable keeps
 its default cache inside the extracted runtime and removes it at normal shutdown;
 separate invocations do not reuse it or accumulate persistent policy directories.
-See the [cache lifetime contract](docs/phar-distribution.rst#filesystem-runtime).
+See the [cache lifetime contract](docs/phar-distribution.rst#runtime-and-consumer-configuration).
 Native `withCache()` overrides remain supported and apply last; share cache directories
 only when their invalidation and concurrent use are intentionally coordinated.
 `fix` explicitly applies ECS fixes. It does not commit, push or update dependencies.
@@ -122,9 +125,7 @@ conflicting scan modes and unsupported arguments are rejected explicitly.
 
 ## ⚙️ Configuration and extension
 
-Install `fast-forward/code-standards` as development tooling. Select the Composer
-package and workflow/runtime refs independently: Composer resolves package
-dependencies, while the GitHub workflow uses its reviewed ref.
+Save a native preset override as `ecs.php` in the project root.
 
 ```php
 <?php
@@ -155,7 +156,7 @@ To use project rules or rule packages installed in `require-dev`, explicitly loa
 the project's `vendor/autoload.php` inside the selected configuration before
 registering those rules. Composer includes project `autoload` and `autoload-dev`
 classes in a development installation. See the
-[consumer configuration contract](docs/phar-distribution.rst#consumer-ecs-configuration)
+[consumer configuration contract](docs/phar-distribution.rst#runtime-and-consumer-configuration)
 for an example and compatibility limits.
 
 For braced multiline `if`, `elseif`, `while` and `do-while` conditions, the
@@ -220,9 +221,10 @@ The reusable workflow accepts `normalize-composer: true` to check the consumer's
 root Composer metadata without writes (default: `false`). This project's own CI
 enables the check. See [workflow behavior](docs/composer-normalization.rst).
 
-The optional `runs-on` JSON input selects an existing Linux self-hosted runner for
-same-repository data-only checks. Forks, executable ECS config and Rector use
-hosted Ubuntu. See
+The optional `runs-on` JSON input selects an existing Linux runner for
+same-repository data-only checks. For self-hosted runners, v0.11.1 requires a
+label array including `self-hosted` and `Linux`. Group selectors require a
+later revision. Forks, executable ECS config and Rector use hosted Ubuntu. See
 [runner trust and requirements](docs/automation.rst).
 
 ## 🧰 API summary
@@ -255,7 +257,8 @@ native ECS rule imports, skips and configured rules; there is no second DSL.
 ## 📁 Package layout
 
 ```text
-bin/code-standards                       CLI entrypoint
+dist/code-standards                      compiled executable installed by Composer
+bin/code-standards                       source entrypoint for contributors
 config/ecs.php                          default native ECS configuration
 src/Config/ECSConfig.php                 reusable preset API
 resources/skills/fast-forward-code-standards/  canonical consumer skill
@@ -272,8 +275,9 @@ functionality and breaking development changes use a minor. Changelog automation
 prepares and publishes versions through reviewed PRs. Verify actual
 [releases](https://github.com/php-fast-forward/code-standards/releases) before
 selecting a Composer constraint. The GitHub `v0` channel follows verified
-publications and can advance across development minors; it is not a
-Composer package constraint.
+publications and can advance across breaking development minors. Use a reviewed
+full workflow commit when automatic changes are unsuitable. Composer resolves
+its own constraints independently. For example, `^0.11.1` excludes `0.12.0`.
 
 ## ❓ FAQ
 

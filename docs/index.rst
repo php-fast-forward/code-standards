@@ -2,11 +2,11 @@ Fast Forward Code Standards
 ===========================
 
 Code Standards owns PHP formatting, syntax validation and exact-PR file selection.
-It provides a native ECS preset, explicit check/fix/refactor commands and unprivileged
-GitHub Actions. It does not run application tests, type analysis, coverage or
-semantic migrations in a consumer check.
-The separate opt-in ``magic-numbers`` command analyzes numeric literals without
-changing source or widening the formatting defaults.
+Start with `installation <getting-started/installation.rst>`__ and a
+`read-only check <getting-started/quickstart.rst>`__. The `command guide
+<usage/commands.rst>`__ covers explicit formatting, Composer metadata,
+semantic refactoring and magic-number analysis. Checking PHP syntax and style
+does not run application tests, type analysis, coverage or semantic migrations.
 
 .. toctree::
    :maxdepth: 2
