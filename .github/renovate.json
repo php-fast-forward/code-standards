@@ -14,11 +14,11 @@
         "/^skills\\.json$/"
       ],
       "matchStrings": [
-        "[sources[from=\"github\" and $type(package)=\"string\" and $type(ref)=\"string\"][$match(package, /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/) and $match(ref, /^(\\^|~)?v?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$/)].{\"depName\": package, \"currentValue\": ref, \"depType\": $contains(ref, /^[~^]/) ? \"constraint\" : \"tag\"}]"
+        "[sources[from=\"github\" and $type(package)=\"string\" and $type(ref)=\"string\"][$match(package, /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/) and $match(ref, /^(\\^|~)?v?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$/)].{\"depName\": package, \"currentValue\": ref}]"
       ],
       "datasourceTemplate": "github-tags",
       "versioningTemplate": "composer",
-      "autoReplaceStringTemplate": "{{#if (equals depType \"tag\")}}{{{newVersion}}}{{else}}{{{newValue}}}{{/if}}"
+      "autoReplaceStringTemplate": "^{{{replace \"^[~^]?v?\" \"\" newValue}}}"
     }
   ],
   "rangeStrategy": "bump",
