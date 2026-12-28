@@ -131,7 +131,7 @@ jobs:
       - name: Qualify the same compiled bytes on every supported PHP
         run: |
           chmod 755 "$RUNNER_TEMP/phar/code-standards"
-          STANDARDS_PHAR="$RUNNER_TEMP/phar/code-standards" vendor/bin/phpunit tests/Distribution/ArchiveTest.php --filter testCompiledDistributionRunsInDisposableConsumers
+          STANDARDS_PHAR="$RUNNER_TEMP/phar/code-standards" vendor/bin/phpunit --testsuite=phar
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -168,7 +168,7 @@ jobs:
           COMPOSER_CACHE_DIR: ${{ runner.temp }}/standards-twig-composer-cache
           COMPOSER_VENDOR_DIR: ${{ runner.temp }}/standards-twig-vendor
       - name: Evaluate native Twig contracts
-        run: php tests/Evaluation/Twig/evaluate.php
+        run: vendor/bin/phpunit --testsuite=twig
         env:
           TWIG_EVALUATION_AUTOLOAD: ${{ runner.temp }}/standards-twig-vendor/autoload.php
           TWIG_EVALUATION_TEMP: ${{ runner.temp }}

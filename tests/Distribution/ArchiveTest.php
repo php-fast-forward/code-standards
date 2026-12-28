@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace FastForward\CodeStandards\Tests\Distribution;
 
-use PharData;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
@@ -13,19 +12,6 @@ use Symfony\Component\Process\Process;
 final class ArchiveTest extends TestCase
 {
     private string $directory;
-
-    /** Runs the real installed CLI contract only when CI supplies a freshly compiled executable. */
-    public function testCompiledDistributionRunsInDisposableConsumers(): void
-    {
-        $binary = getenv('STANDARDS_PHAR');
-        if (false === $binary || '' === $binary) {
-            self::markTestSkipped('CI supplies STANDARDS_PHAR after Box compilation.');
-        }
-        $process = new Process([PHP_BINARY, dirname(__DIR__) . '/Fixtures/phar-consumer.php', $binary], timeout: 600);
-        $process->mustRun();
-        $result = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame(['local', 'global', 'source'], array_keys($result['results']));
-    }
 
     /** Copies only owned tracked source into an isolated fixture, including candidate export attributes. */
     protected function setUp(): void
@@ -86,8 +72,8 @@ final class ArchiveTest extends TestCase
         mkdir($this->directory . '/.build/archives', recursive: true);
         $this->execute(['git', 'archive', '--format=zip', '--output=.build/archives/git.zip', 'HEAD']);
         $this->execute(['composer', 'archive', '--format=zip', '--dir=.build/archives', '--file=composer', '--no-plugins', '--no-scripts', '--no-interaction']);
-        $git = $this->contents($this->directory . '/.build/archives/git.zip');
-        $composer = $this->contents($this->directory . '/.build/archives/composer.zip');
+        $git = ArchiveContents::hashes($this->directory . '/.build/archives/git.zip');
+        $composer = ArchiveContents::hashes($this->directory . '/.build/archives/composer.zip');
         self::assertSame($git, $composer);
         foreach (['dist/code-standards', 'composer.json', 'composer.lock', 'README.md', 'CHANGELOG.md', 'LICENSE',
             '.github/actions/check/action.yml', 'resources/workflows/code-standards.yml',
@@ -160,23 +146,5 @@ final class ArchiveTest extends TestCase
         $process->mustRun();
 
         return $process->getOutput();
-    }
-
-    /** @return array<string, string> Sorted archive-relative file names mapped to SHA-256 bytes. */
-    private function contents(string $path): array
-    {
-        $archive = new PharData($path);
-        $prefix = 'phar://' . $archive->getPath() . '/';
-        $contents = [];
-        foreach (new \RecursiveIteratorIterator($archive) as $file) {
-            if ($file->isDir()) {
-                continue;
-            }
-            $relative = substr($file->getPathname(), strlen($prefix));
-            $contents[$relative] = hash('sha256', $file->getContent());
-        }
-        ksort($contents);
-
-        return $contents;
     }
 }

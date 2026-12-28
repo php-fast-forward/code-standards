@@ -385,4 +385,13 @@ BASH;
             self::assertStringContainsString(sprintf($selector, $guard), $workflow);
         }
     }
+
+    /** Each extra suite must run in CI with the exact input prepared for its job. */
+    public function testQualityRunsTheIsolatedSuitesThroughPhpUnit(): void
+    {
+        $workflow = file_get_contents(dirname(__DIR__, 2) . '/.github/workflows/repository-ci.yml');
+        self::assertStringContainsString('STANDARDS_PHAR="$RUNNER_TEMP/phar/code-standards" vendor/bin/phpunit --testsuite=phar', $workflow);
+        self::assertStringContainsString('run: vendor/bin/phpunit --testsuite=twig', $workflow);
+        self::assertStringContainsString('TWIG_EVALUATION_AUTOLOAD: ${{ runner.temp }}/standards-twig-vendor/autoload.php', $workflow);
+    }
 }

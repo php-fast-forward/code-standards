@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FastForward\CodeStandards\Tests\Console;
+namespace FastForward\CodeStandards\Tests\Unit;
 
 use FastForward\CodeStandards\Console\CheckResultRenderer;
 use FastForward\CodeStandards\Standards\CheckResult;
