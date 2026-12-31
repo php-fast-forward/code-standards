@@ -14,6 +14,9 @@
         "composer.json",
         "composer.lock"
     ],
+    "blacklist": [
+        "vendor/povils/phpmnd/demo.gif"
+    ],
     "dump-autoload": false,
     "exclude-composer-files": false,
     "check-requirements": false,
