@@ -78,6 +78,7 @@ final class PharConsumerTest extends TestCase
     {
         copy($binary, $this->root . '/inspect.phar');
         $payload = new Phar($this->root . '/inspect.phar');
+        self::assertFalse(isset($payload['vendor/povils/phpmnd/demo.gif']));
         foreach ($this->inputHashes($source) as $path => $expected) {
             self::assertTrue(isset($payload[$path]), $path);
             self::assertSame($expected, hash('sha256', $payload[$path]->getContent()), $path);

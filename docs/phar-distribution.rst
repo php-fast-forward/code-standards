@@ -57,7 +57,8 @@ The workflow then calls Box directly:
 and a fixed archive timestamp. Composer metadata, complete resources and
 licenses are retained. The prepared autoloader is preserved. No PHP compactor
 or namespace rewriting is enabled, so copied templates and configuration APIs
-keep their original contents.
+keep their original contents. Box omits ``vendor/povils/phpmnd/demo.gif``
+because PHPMND uses that image only in its documentation.
 
 GZ requires ext-zlib. The other platform requirements are declared in
 ``composer.json``; PHP-only portability is not claimed. The native Composer
